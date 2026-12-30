@@ -2,7 +2,7 @@
 
 A simple nail-painting toy for little kids. It has no words, ads, accounts or in-app purchases, and it works offline.
 
-- **Hand screen:** tap a finger to zoom in on that nail. Use the circles at the top to change the skin tone.
+- **Hand screen:** tap a finger to zoom in on that nail. Use the circles at the top to change the skin tone. The nail button switches every nail between square, rounded, oval, almond and pointy.
 - **Nail screen:**
   - **Brush:** paint with your finger
   - **Glitter:** sparkly glitter that twinkles
@@ -15,6 +15,8 @@ A simple nail-painting toy for little kids. It has no words, ads, accounts or in
   - **Speaker:** turn sound on or off
 
 It's plain HTML, CSS and JavaScript, with no build step and no dependencies.
+
+The hand is a 3D render made with Blender, one image per skin tone, in `img/`. To change the hand, edit and re-run `tools/render_hand.py`. Instructions are at the top of that file; it needs `pip install bpy scikit-image`.
 
 ## Put it on the iPad
 

@@ -7,7 +7,7 @@
 
 const $ = (s) => document.querySelector(s);
 const DPR = Math.min(window.devicePixelRatio || 1, 2);
-const NW = 500, NH = 700;           // resolution of each nail's paint layer
+const NW = 500, NH = 880;           // resolution of each nail's paint layer (room for long shapes)
 const TAU = Math.PI * 2;
 
 const COLORS = [
@@ -15,6 +15,9 @@ const COLORS = [
   '#3D8BFF', '#A259FF', '#FF5FA2', '#FFB3D1', '#FFFFFF', '#2E2A33',
 ];
 const SKINS = ['#FFE3D0', '#F6CBA8', '#E2AE85', '#C68B5F', '#9C6441', '#6B4429'];
+const SHAPES = ['square', 'round', 'oval', 'almond', 'stiletto'];
+// where each shape's tip starts, as a fraction of the nail box (square is the shortest)
+const SHAPE_TOP = { square: 0.2045, round: 0.16, oval: 0.1, almond: 0.02, stiletto: 0 };
 const STICKERS = ['heart', 'star', 'flower', 'gem', 'pearl', 'bow', 'butterfly', 'rainbow'];
 
 const store = {
@@ -28,6 +31,7 @@ const state = {
   color: COLORS[8],
   tool: 'brush',
   sticker: 'heart',
+  shape: 'square',
   view: 'hand',      // hand | zoomIn | nail | zoomOut
   nail: 0,           // which nail is open
   anim: null,        // { start, dur, from, to, done }
@@ -38,6 +42,8 @@ const state = {
 };
 
 /* Each nail keeps its own paint layer plus a list of twinkling sparkles. */
+if (SHAPES.includes(store.get('shape', ''))) state.shape = store.get('shape', '');
+
 const nails = Array.from({ length: 5 }, () => {
   const canvas = document.createElement('canvas');
   canvas.width = NW; canvas.height = NH;
@@ -97,16 +103,33 @@ const sfx = {
 };
 
 /* ---------------------------------------------------------------- shapes */
-/* Nail outline inside a w×h box: rounded tip at the top, cuticle curve at the bottom. */
-function nailPath(ctx, x, y, w, h) {
-  const r = w * 0.2;
+/* Nail outline inside a w×h box: tip at the top, cuticle curve at the bottom.
+   Every shape shares the same box, so painting carries over when the shape changes. */
+function nailPath(ctx, x, y, w, h, shape = state.shape) {
+  const t = y + h * SHAPE_TOP[shape], cx = x + w / 2;
+  const bot = y + h * 0.873, rb = h * 0.127;
   ctx.beginPath();
-  ctx.moveTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y - h * 0.004);
-  ctx.quadraticCurveTo(x + w / 2, y - h * 0.02, x + w - r, y - h * 0.004);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h * 0.84);
-  ctx.ellipse(x + w / 2, y + h * 0.84, w / 2, h * 0.16, 0, 0, Math.PI);
+  if (shape === 'square') {
+    const r = w * 0.2;
+    ctx.moveTo(x, t + r);
+    ctx.quadraticCurveTo(x, t, x + r, t - h * 0.003);
+    ctx.quadraticCurveTo(cx, t - h * 0.015, x + w - r, t - h * 0.003);
+    ctx.quadraticCurveTo(x + w, t, x + w, t + r);
+  } else if (shape === 'round' || shape === 'oval') {
+    const ry = w * (shape === 'round' ? 0.42 : 0.75);
+    ctx.moveTo(x, t + ry);
+    ctx.ellipse(cx, t + ry, w / 2, ry, 0, Math.PI, 0);
+  } else if (shape === 'almond') {
+    ctx.moveTo(x, t + h * 0.42);
+    ctx.bezierCurveTo(x, t + h * 0.16, cx - w * 0.2, t, cx, t);
+    ctx.bezierCurveTo(cx + w * 0.2, t, x + w, t + h * 0.16, x + w, t + h * 0.42);
+  } else {
+    ctx.moveTo(x, t + h * 0.5);
+    ctx.bezierCurveTo(x, t + h * 0.28, cx - w * 0.06, t + h * 0.06, cx, t);
+    ctx.bezierCurveTo(cx + w * 0.06, t + h * 0.06, x + w, t + h * 0.28, x + w, t + h * 0.5);
+  }
+  ctx.lineTo(x + w, bot);
+  ctx.ellipse(cx, bot, w / 2, rb, 0, 0, Math.PI);
   ctx.closePath();
 }
 
@@ -241,11 +264,19 @@ function drawSticker(ctx, type, x, y, s, color = state.color) {
 /* ---------------------------------------------------------------- nails */
 function drawNail(ctx, nail, x, y, w, h, now) {
   ctx.save();
+  const m = ctx.getTransform(), px = Math.hypot(m.a, m.b);
+  ctx.shadowColor = 'rgba(80,30,30,0.35)';
+  ctx.shadowBlur = w * px * 0.08;
+  ctx.shadowOffsetY = w * px * 0.02;
   nailPath(ctx, x, y, w, h);
+  ctx.fillStyle = '#F2C8C8';
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
   ctx.save();
   ctx.clip();
   // natural nail: pale free edge at the tip, pinker nail bed
-  const g = ctx.createLinearGradient(x, y, x, y + h);
+  const ty = y + h * SHAPE_TOP[state.shape], vis = y + h - ty;
+  const g = ctx.createLinearGradient(x, ty, x, y + h);
   g.addColorStop(0, '#FCF1EE'); g.addColorStop(0.13, '#F8E2E0');
   g.addColorStop(0.16, '#F5CFCF'); g.addColorStop(1, '#EFC0C2');
   ctx.fillStyle = g;
@@ -275,76 +306,15 @@ function drawNail(ctx, nail, x, y, w, h, now) {
   ctx.fillRect(x, y + h * 0.8, w, h * 0.2);
   // glossy shine streaks
   ctx.fillStyle = 'rgba(255,255,255,0.78)';
-  ctx.beginPath(); ctx.ellipse(x + w * 0.76, y + h * 0.5, w * 0.032, h * 0.3, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + w * 0.76, ty + vis * 0.5, w * 0.032, vis * 0.3, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.62)';
-  ctx.beginPath(); ctx.ellipse(x + w * 0.64, y + h * 0.34, w * 0.024, h * 0.15, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + w * 0.64, ty + vis * 0.34, w * 0.024, vis * 0.15, 0, 0, TAU); ctx.fill();
   ctx.restore();
   nailPath(ctx, x, y, w, h);
   ctx.lineWidth = Math.max(1, w * 0.012);
   ctx.strokeStyle = 'rgba(90,40,40,0.18)';
   ctx.stroke();
   ctx.restore();
-}
-
-/* ---------------------------------------------------------------- soft shading helpers */
-const OFF = 20000; // draw shapes far away and keep only their blurred shadow
-function makeCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
-  return c;
-}
-/* Draw only a soft, blurred version of whatever `draw` paints. blur is in device pixels. */
-function soft(ctx, blur, color, draw) {
-  ctx.save();
-  const m = ctx.getTransform();
-  ctx.setTransform(1, 0, 0, 1, -OFF, 0);
-  ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
-  ctx.shadowColor = color;
-  ctx.shadowBlur = blur;
-  ctx.shadowOffsetX = OFF;
-  ctx.shadowOffsetY = 0;
-  ctx.fillStyle = ctx.strokeStyle = '#000';
-  draw(ctx);
-  ctx.restore();
-}
-/* Keep only the part of `layer` inside `mask`, then paint it onto ctx. */
-function maskedOnto(ctx, layer, mask) {
-  const l = layer.getContext('2d');
-  l.save();
-  l.setTransform(1, 0, 0, 1, 0, 0);
-  l.globalCompositeOperation = 'destination-in';
-  l.drawImage(mask, 0, 0);
-  l.restore();
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(layer, 0, 0);
-  ctx.restore();
-}
-/* Soft darkening along every inside edge of the mask: makes flat shapes look round. */
-function innerShadow(ctx, mask, blur, color) {
-  const W = mask.width, H = mask.height;
-  const inv = makeCanvas(W, H), i = inv.getContext('2d');
-  i.fillStyle = '#000'; i.fillRect(0, 0, W, H);
-  i.globalCompositeOperation = 'destination-out';
-  i.drawImage(mask, 0, 0);
-  const layer = makeCanvas(W, H), l = layer.getContext('2d');
-  l.shadowColor = color; l.shadowBlur = blur;
-  l.drawImage(inv, 0, 0);
-  maskedOnto(ctx, layer, mask);
-}
-function dropShadow(ctx, mask, blur, dy, color) {
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.shadowColor = color; ctx.shadowBlur = blur; ctx.shadowOffsetY = dy;
-  ctx.drawImage(mask, 0, 0);
-  ctx.shadowColor = 'transparent';
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.drawImage(mask, 0, 0);
-  ctx.restore();
-}
-function rgba(hex, a, darken = 0) {
-  const c = hexToRgb(hex).map((v) => Math.round(v * (1 - darken)));
-  return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 }
 
 /* ---------------------------------------------------------------- the hand */
@@ -362,8 +332,8 @@ const FINGERS = [
 const rad = (d) => (d * Math.PI) / 180;
 
 function nailBoxInFinger(f) {
-  const w = f.wt * 0.8, h = w * 1.36;
-  return { x: -w / 2, y: -f.len - f.wt * 0.02, w, h };
+  const w = f.wt * 0.8, h = w * 1.76;
+  return { x: -w / 2, y: -f.len - f.wt * 0.02 - w * 0.36, w, h };
 }
 function nailCenterDesign(i) {
   const f = FINGERS[i], b = nailBoxInFinger(f), cy = b.y + b.h / 2, a = rad(f.a);
@@ -376,197 +346,38 @@ function inFinger(ctx, f, fn) {
   fn();
   ctx.restore();
 }
-/* Point in a finger's own frame (origin at its base, pointing up) -> design space. */
-function fp(f, lx, ly) {
-  const a = rad(f.a), c = Math.cos(a), si = Math.sin(a);
-  return { x: f.x + lx * c - ly * si, y: f.y + lx * si + ly * c };
-}
-/* One finger: slightly tapered, rounded tip, reaching down into the palm. */
-function fingerShape(ctx, f) {
-  const rt = f.wt / 2, rb = f.wb / 2, ext = f.wb;
-  ctx.beginPath();
-  ctx.moveTo(-rb * 1.05, ext);
-  ctx.bezierCurveTo(-rb * 1.02, -f.len * 0.3, -rt, -f.len * 0.7, -rt, -f.len + rt * 0.9);
-  ctx.bezierCurveTo(-rt, -f.len - rt * 0.12, rt, -f.len - rt * 0.12, rt, -f.len + rt * 0.9);
-  ctx.bezierCurveTo(rt, -f.len * 0.7, rb * 1.02, -f.len * 0.3, rb * 1.05, ext);
-  ctx.closePath();
-}
-/* Where neighbouring fingers' edges meet: used to round off and shade the webs. */
-function webPoints() {
-  const out = [];
-  for (let i = 1; i < 4; i++) {
-    const a = FINGERS[i], b = FINGERS[i + 1];
-    const p = fp(a, -a.wb / 2, 0), q = fp(b, b.wb / 2, 0);
-    out.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 - 18 });
-  }
-  const t = FINGERS[0], ix = FINGERS[1];
-  const p = fp(ix, ix.wb / 2, 10), q = fp(t, -t.wb / 2, 0);
-  out.unshift({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
-  return out;
-}
-function fillHand(ctx) {
-  const [t, ix, mid, ring, pk] = FINGERS;
-  // palm: everything between the finger bases, down past the bottom edge
-  const A = fp(pk, -pk.wb / 2, 0), D = fp(t, t.wb / 2, 0), E = fp(t, -t.wb / 2, 0);
-  ctx.beginPath();
-  ctx.moveTo(A.x, A.y);
-  ctx.lineTo(pk.x, pk.y);
-  ctx.lineTo(ring.x, ring.y);
-  ctx.lineTo(mid.x, mid.y);
-  ctx.lineTo(ix.x, ix.y);
-  const W = webPoints()[0];
-  ctx.quadraticCurveTo(W.x + 6, W.y + 14, E.x, E.y);
-  ctx.lineTo(D.x, D.y);
-  ctx.bezierCurveTo(D.x - 40, D.y + 60, 660, 700, 650, 900);
-  ctx.lineTo(215, 900);
-  ctx.bezierCurveTo(215, 700, A.x + 10, A.y + 80, A.x, A.y);
-  ctx.closePath();
-  ctx.fill();
-  FINGERS.forEach((f) => inFinger(ctx, f, () => { fingerShape(ctx, f); ctx.fill(); }));
-  // soften the V where fingers meet
-  webPoints().slice(1).forEach((w) => { ctx.beginPath(); ctx.arc(w.x, w.y + 10, 12, 0, TAU); ctx.fill(); });
-}
-
-/* The hand never changes while painting, so draw it once (per skin tone and size) into a bitmap. */
-const HB = { x: -160, y: -40, w: 1100, h: 960 }; // area of design space kept in the bitmap
-let handCache = null;
-function buildHandCache(k) {
-  const skin = SKINS[state.skin];
-  const W = HB.w * k, H = HB.h * k;
-  const design = (c) => c.setTransform(k, 0, 0, k, -HB.x * k, -HB.y * k);
-
-  const mask = makeCanvas(W, H), m = mask.getContext('2d');
-  design(m); m.fillStyle = '#000'; fillHand(m);
-
-  const out = makeCanvas(W, H), o = out.getContext('2d');
-  // soft shadow on the background, cast down and to the left
-  o.save();
-  o.setTransform(1, 0, 0, 1, 0, 0);
-  o.shadowColor = 'rgba(90,60,70,0.32)'; o.shadowBlur = 26 * k;
-  o.shadowOffsetX = -10 * k; o.shadowOffsetY = 14 * k;
-  o.drawImage(mask, 0, 0);
-  o.shadowColor = 'transparent';
-  o.globalCompositeOperation = 'destination-out';
-  o.drawImage(mask, 0, 0);
-  o.restore();
-
-  design(o);
-  o.fillStyle = skin;
-  fillHand(o);
-
-  // lighting layer: warm shadow along every edge, light down the middle of each finger
-  innerShadow(o, mask, 22 * k, rgba(skin, 0.75, 0.42));
-  innerShadow(o, mask, 5 * k, rgba(skin, 0.35, 0.5));
-
-  const det = makeCanvas(W, H), d = det.getContext('2d');
-  design(d);
-  const warm = (a) => rgba(skin, a, 0.45);
-  FINGERS.forEach((f, i) => inFinger(d, f, () => {
-    // highlight running along the finger, a little left of centre (light from the upper left)
-    soft(d, 14 * k, 'rgba(255,248,240,0.4)', (c) => {
-      c.lineCap = 'round'; c.lineWidth = f.wt * 0.28;
-      c.beginPath(); c.moveTo(-f.wt * 0.1, -f.len + f.wt * 1.2); c.lineTo(-f.wb * 0.08, -f.len * 0.08); c.stroke();
-    });
-    // darker on the right side of each finger
-    soft(d, 18 * k, warm(0.22), (c) => {
-      c.lineCap = 'round'; c.lineWidth = f.wt * 0.22;
-      c.beginPath(); c.moveTo(f.wt * 0.36, -f.len + f.wt * 0.9); c.lineTo(f.wb * 0.4, 0); c.stroke();
-    });
-    // knuckle wrinkles: soft pairs of shadow and light, two bands on long fingers
-    const bands = i === 0 ? [0.55] : [0.6, 0.3];
-    bands.forEach((pos) => {
-      const y = -f.len * pos, w = f.wt * 0.26;
-      for (let n = 0; n < 3; n++) {
-        const yy = y + n * 7, ww = w * (n === 1 ? 1 : 0.7);
-        soft(d, 3 * k, warm(0.15), (c) => {
-          c.lineCap = 'round'; c.lineWidth = 2.2;
-          c.beginPath(); c.moveTo(-ww, yy); c.quadraticCurveTo(0, yy + 4, ww, yy); c.stroke();
-        });
-        soft(d, 3 * k, 'rgba(255,245,235,0.35)', (c) => {
-          c.lineCap = 'round'; c.lineWidth = 2;
-          c.beginPath(); c.moveTo(-ww, yy + 3); c.quadraticCurveTo(0, yy + 7, ww, yy + 3); c.stroke();
-        });
-      }
-    });
-    // nail fold: skin a touch darker right around the nail
-    const b = nailBoxInFinger(f);
-    soft(d, 5 * k, warm(0.4), (c) => { nailPath(c, b.x - 3, b.y + 3, b.w + 6, b.h + 3); c.fill(); });
-  }));
-  // warm shadows deep in the webs
-  webPoints().forEach((w, i) => soft(d, 16 * k, warm(i === 0 ? 0.2 : 0.26), (c) => {
-    c.beginPath(); c.ellipse(w.x, w.y - 4, 9, 22, 0, 0, TAU); c.fill();
-  }));
-  // gentle light across the back of the hand
-  soft(d, 60 * k, 'rgba(255,248,240,0.22)', (c) => { c.beginPath(); c.ellipse(380, 560, 130, 50, -0.1, 0, TAU); c.fill(); });
-  maskedOnto(o, det, mask);
-
-  return { canvas: out, k, skin: state.skin };
-}
+/* The hand and the close-up fingertip are 3D renders (see tools/render_hand.py), one per skin tone.
+   HB is the area of design space the hand image covers; CLOSE is the close-up crop, in the
+   middle finger's own frame. Both must match render_hand.py. */
+const HB = { x: -160, y: -40, w: 1100, h: 960 };
+const CLOSE = { finger: 2, halfW: 130, above: 24, below: 300 };
+const handImgs = SKINS.map((_, i) => { const im = new Image(); im.src = `img/hand-${i}.webp`; return im; });
+const fingerImgs = SKINS.map((_, i) => { const im = new Image(); im.src = `img/finger-${i}.webp`; return im; });
+const ready = (im) => im.complete && im.naturalWidth > 0;
 
 function drawHandDesign(ctx, now) {
-  const fitK = Math.min(2, Math.max(0.6, handFit().s * DPR));
-  if (!handCache || handCache.skin !== state.skin || Math.abs(handCache.k - fitK) > 0.01) handCache = buildHandCache(fitK);
-  ctx.drawImage(handCache.canvas, HB.x, HB.y, HB.w, HB.h);
+  const im = handImgs[state.skin];
+  if (ready(im)) ctx.drawImage(im, HB.x, HB.y, HB.w, HB.h);
   FINGERS.forEach((f, i) => inFinger(ctx, f, () => {
     const b = nailBoxInFinger(f);
     drawNail(ctx, nails[i], b.x, b.y, b.w, b.h, now);
   }));
 }
 
-/* ---------------------------------------------------------------- close-up finger */
-let fingerCache = null;
-function buildFingerCache() {
-  const skin = SKINS[state.skin];
-  const L = nailLayout();
-  const W = SW * DPR, H = SH * DPR;
-  const scr = (c) => c.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const fw = L.w * 1.32, cx = SW / 2, ftop = L.y + L.w * 0.02;
-  const path = (c) => {
-    c.beginPath();
-    c.moveTo(cx - fw * 0.55, SH + 40);
-    c.bezierCurveTo(cx - fw * 0.54, SH * 0.7, cx - fw / 2, ftop + fw, cx - fw / 2, ftop + fw / 2);
-    c.arc(cx, ftop + fw / 2, fw / 2, Math.PI, 0);
-    c.bezierCurveTo(cx + fw / 2, ftop + fw, cx + fw * 0.54, SH * 0.7, cx + fw * 0.55, SH + 40);
-    c.closePath();
-  };
-  const mask = makeCanvas(W, H), m = mask.getContext('2d');
-  scr(m); path(m); m.fill();
-
-  const out = makeCanvas(W, H), o = out.getContext('2d');
-  dropShadow(o, mask, 40 * DPR, 20 * DPR, 'rgba(110,60,80,0.25)');
-  scr(o);
-  o.fillStyle = skin; path(o); o.fill();
-  innerShadow(o, mask, fw * 0.13 * DPR, rgba(skin, 0.9, 0.5));
-  innerShadow(o, mask, fw * 0.13 * DPR, rgba(skin, 0.5, 0.5));
-  innerShadow(o, mask, 10 * DPR, rgba(skin, 0.3, 0.6));
-
-  const det = makeCanvas(W, H), d = det.getContext('2d');
-  scr(d);
-  const side = d.createLinearGradient(cx - fw * 0.56, 0, cx + fw * 0.56, 0);
-  side.addColorStop(0, rgba(skin, 0.55, 0.5)); side.addColorStop(0.22, rgba(skin, 0, 0.5));
-  side.addColorStop(0.7, rgba(skin, 0, 0.5)); side.addColorStop(1, rgba(skin, 0.6, 0.5));
-  d.fillStyle = side; d.fillRect(0, 0, SW, SH);
-  soft(d, fw * 0.08 * DPR, rgba(skin, 0.4, 0.5), (c) => {
-    c.lineWidth = fw * 0.16; c.beginPath(); c.arc(cx, ftop + fw / 2, fw / 2, Math.PI * 1.05, Math.PI * 1.95); c.stroke();
-  });
-  soft(d, fw * 0.12 * DPR, 'rgba(255,255,255,0.3)', (c) => {
-    c.beginPath(); c.ellipse(cx - fw * 0.12, ftop + fw * 0.9, fw * 0.1, fw * 0.6, 0, 0, TAU); c.fill();
-  });
-  soft(d, 10 * DPR, rgba(skin, 0.4, 0.45), (c) => {
-    nailPath(c, L.x - L.w * 0.03, L.y + L.h * 0.01, L.w * 1.06, L.h * 1.025); c.fill();
-  });
-  const jy = L.y + L.h * 1.2;
-  if (jy < SH - 10) {
-    soft(d, 6 * DPR, rgba(skin, 0.14, 0.5), (c) => {
-      c.lineCap = 'round'; c.lineWidth = 4;
-      for (let n = 0; n < 3; n++) {
-        const yy = jy + n * 16, ww = fw * (n === 1 ? 0.28 : 0.2);
-        c.beginPath(); c.moveTo(cx - ww, yy); c.quadraticCurveTo(cx, yy + 10, cx + ww, yy); c.stroke();
-      }
-    });
-  }
-  maskedOnto(o, det, mask);
-  return { canvas: out, skin: state.skin, w: SW, h: SH };
+/* Close-up: place the fingertip render so its nail spot lands exactly on the nail. */
+function drawCloseFinger(ctx, L) {
+  const im = fingerImgs[state.skin];
+  if (!ready(im)) return;
+  const f = FINGERS[CLOSE.finger], b = nailBoxInFinger(f);
+  const k = L.w / b.w;                       // screen px per design unit
+  const top = L.y + (-f.len - CLOSE.above - b.y) * k;
+  ctx.save();
+  ctx.shadowColor = 'rgba(110,60,80,0.3)';
+  ctx.shadowBlur = 40 * DPR;
+  ctx.shadowOffsetX = -8 * DPR;
+  ctx.shadowOffsetY = 16 * DPR;
+  ctx.drawImage(im, SW / 2 - CLOSE.halfW * k, top, CLOSE.halfW * 2 * k, (CLOSE.above + CLOSE.below) * k);
+  ctx.restore();
 }
 
 /* ---------------------------------------------------------------- canvases */
@@ -591,9 +402,9 @@ function handFit() {
 /* Where the nail sits on the close-up screen. */
 function nailLayout() {
   // leave room above the nail for the rounded fingertip
-  const h = Math.min(SH * 0.78, SW * 0.6 * 1.4);
-  const w = h / 1.4;
-  const y = (SH - h) / 2 + SH * 0.03;
+  const h = Math.min(SH * 0.9, SW * 0.6 * 1.76);
+  const w = h / 1.76;
+  const y = (SH - h) / 2;
   return { x: (SW - w) / 2, y, w, h };
 }
 
@@ -631,9 +442,8 @@ function renderNailScreen(now) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, SW, SH);
   const L = nailLayout();
-  // big finger behind the nail (drawn once, then reused)
-  if (!fingerCache || fingerCache.skin !== state.skin || fingerCache.w !== SW || fingerCache.h !== SH) fingerCache = buildFingerCache();
-  ctx.drawImage(fingerCache.canvas, 0, 0, SW, SH);
+  // the finger behind the nail
+  drawCloseFinger(ctx, L);
 
   drawNail(ctx, nails[state.nail], L.x, L.y, L.w, L.h, now);
 
@@ -927,6 +737,17 @@ function buildUI() {
     tools.appendChild(b);
   });
 
+  document.querySelectorAll('.shape-btn').forEach((b) => {
+    b.appendChild(document.createElement('canvas'));
+    b.addEventListener('click', () => {
+      state.shape = SHAPES[(SHAPES.indexOf(state.shape) + 1) % SHAPES.length];
+      store.set('shape', state.shape);
+      sfx.pop(); sfx.sparkle(0.05);
+      refreshShape();
+    });
+  });
+  refreshShape();
+
   $('#backBtn').innerHTML = ICONS.hand;
   $('#backBtn').addEventListener('click', closeNail);
   $('#washBtn').innerHTML = ICONS.wash;
@@ -942,6 +763,25 @@ function buildUI() {
 function refreshTools() {
   document.documentElement.style.setProperty('--c', state.color);
   document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === state.tool));
+}
+/* The shape button shows the current nail shape. */
+function refreshShape() {
+  document.querySelectorAll('.shape-btn canvas').forEach((c) => {
+    const S = 128;
+    c.width = c.height = S;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, S, S);
+    const w = S * 0.44, h = w * 1.76, x = (S - w) / 2, y = (S - h) / 2;
+    nailPath(ctx, x, y, w, h);
+    const g = ctx.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, '#FF8CC6'); g.addColorStop(1, '#E0307E');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.save(); ctx.clip();
+    const ty = y + h * SHAPE_TOP[state.shape];
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.beginPath(); ctx.ellipse(x + w * 0.72, ty + (y + h - ty) * 0.5, w * 0.06, (y + h - ty) * 0.28, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  });
 }
 function refreshSound() {
   document.querySelectorAll('.sound-btn').forEach((b) => { b.innerHTML = state.muted ? ICONS.soundOff : ICONS.soundOn; });
