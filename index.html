@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nail Salon">
+<meta name="theme-color" content="#ffd6ea">
+<title>Nail Salon</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Whole hand -->
+  <section id="handScreen" class="screen">
+    <canvas id="handCanvas"></canvas>
+    <div class="hand-top">
+      <div id="skins" class="skins"></div>
+      <button id="soundBtnHand" class="round-btn sound-btn" aria-label="Sound"></button>
+    </div>
+  </section>
+
+  <!-- One nail, close up -->
+  <section id="nailScreen" class="screen hidden">
+    <div class="nail-top">
+      <button id="backBtn" class="round-btn big" aria-label="Back to hand"></button>
+      <div class="spacer"></div>
+      <button id="washBtn" class="round-btn big" aria-label="Wash off"></button>
+      <button id="soundBtnNail" class="round-btn sound-btn" aria-label="Sound"></button>
+    </div>
+    <div id="stageWrap"><canvas id="nailCanvas"></canvas></div>
+    <div id="tools" class="tools"></div>
+    <div id="palette" class="palette"></div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
