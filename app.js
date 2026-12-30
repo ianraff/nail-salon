@@ -351,11 +351,11 @@ function rgba(hex, a, darken = 0) {
 // Design space: x 0–1000, y 100–1150. Thumb, index, middle, ring, pinky.
 // wb = width at the base of the finger, wt = width at the tip.
 const FINGERS = [
-  { x: 360, y: 790, a: -52, len: 300, wb: 122, wt: 100 },
-  { x: 408, y: 605, a: -7, len: 420, wb: 102, wt: 84 },
-  { x: 506, y: 590, a: -1, len: 470, wb: 104, wt: 86 },
-  { x: 602, y: 605, a: 6, len: 435, wb: 100, wt: 82 },
-  { x: 690, y: 645, a: 14, len: 340, wb: 88, wt: 72 },
+  { x: 330, y: 712, a: -47, len: 330, wb: 124, wt: 100 },
+  { x: 400, y: 605, a: -8, len: 430, wb: 100, wt: 84 },
+  { x: 506, y: 592, a: -1, len: 480, wb: 102, wt: 86 },
+  { x: 608, y: 605, a: 6, len: 445, wb: 100, wt: 82 },
+  { x: 700, y: 650, a: 14, len: 345, wb: 88, wt: 72 },
 ];
 const rad = (d) => (d * Math.PI) / 180;
 
@@ -374,26 +374,45 @@ function inFinger(ctx, f, fn) {
   fn();
   ctx.restore();
 }
-/* A finger that tapers a little toward a rounded tip. */
-function fingerPath(ctx, f) {
-  const rt = f.wt / 2, rb = f.wb / 2, ext = f.wb * 0.9;
-  ctx.moveTo(-rb, ext);
-  ctx.bezierCurveTo(-rb, -f.len * 0.4, -rt, -f.len * 0.7, -rt, -f.len + rt);
-  ctx.arc(0, -f.len + rt, rt, Math.PI, 0);
-  ctx.bezierCurveTo(rt, -f.len * 0.7, rb, -f.len * 0.4, rb, ext);
-  ctx.closePath();
+/* Point in a finger's own frame (origin at its base, pointing up) -> design space. */
+function fp(f, lx, ly) {
+  const a = rad(f.a), c = Math.cos(a), si = Math.sin(a);
+  return { x: f.x + lx * c - ly * si, y: f.y + lx * si + ly * c };
 }
+/* One finger, base-left -> around the tip -> base-right, appended to the current path. */
+function fingerOutline(ctx, f) {
+  const rt = f.wt / 2, rb = f.wb / 2;
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.rotate(rad(f.a));
+  ctx.lineTo(-rb, 0);
+  ctx.bezierCurveTo(-rb, -f.len * 0.35, -rt, -f.len * 0.65, -rt, -f.len + rt);
+  ctx.arc(0, -f.len + rt, rt, Math.PI, 0);
+  ctx.bezierCurveTo(rt, -f.len * 0.65, rb, -f.len * 0.35, rb, 0);
+  ctx.restore();
+}
+/* The whole hand as one smooth outline: fingers flow into the palm through curved webbing. */
+const WEBS = [];
 function fillHand(ctx) {
+  WEBS.length = 0;
   ctx.beginPath();
-  ctx.roundRect(322, 575, 432, 335, [110, 110, 120, 120]);
+  ctx.moveTo(352, 1320);
+  const tOut = fp(FINGERS[0], -FINGERS[0].wb / 2, 0);
+  ctx.bezierCurveTo(350, 1100, 300, 920, tOut.x, tOut.y);
+  for (let i = 0; i < FINGERS.length; i++) {
+    const f = FINGERS[i];
+    fingerOutline(ctx, f);
+    const g = FINGERS[i + 1];
+    if (!g) break;
+    const from = fp(f, f.wb / 2, 0), to = fp(g, -g.wb / 2, 0);
+    const depth = i === 0 ? 30 : 26;
+    const c1 = fp(f, f.wb / 2, depth), c2 = fp(g, -g.wb / 2, depth);
+    ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, to.x, to.y);
+    WEBS.push({ x: (c1.x + c2.x) / 2, y: (c1.y + c2.y) / 2 - 6 });
+  }
+  ctx.bezierCurveTo(770, 820, 752, 1100, 740, 1320);
+  ctx.closePath();
   ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(322, 740); ctx.lineTo(754, 740);
-  ctx.bezierCurveTo(756, 900, 742, 1050, 732, 1300);
-  ctx.lineTo(352, 1300);
-  ctx.bezierCurveTo(340, 1050, 320, 900, 322, 740);
-  ctx.fill();
-  FINGERS.forEach((f) => inFinger(ctx, f, () => { ctx.beginPath(); fingerPath(ctx, f); ctx.fill(); }));
 }
 
 /* The hand never changes while painting, so draw it once (per skin tone and size) into a bitmap. */
@@ -437,15 +456,10 @@ function buildHandCache(k) {
     const b = nailBoxInFinger(f);
     soft(d, 5 * k, rgba(skin, 0.4, 0.45), (c) => { nailPath(c, b.x - 3, b.y + 2, b.w + 6, b.h + 5); c.fill(); });
   }));
-  // shadows where fingers meet
-  for (let i = 1; i < 4; i++) {
-    const a = FINGERS[i], b = FINGERS[i + 1];
-    soft(d, 26 * k, rgba(skin, 0.18, 0.55), (c) => {
-      c.beginPath(); c.ellipse((a.x + b.x) / 2, Math.max(a.y, b.y) - 30, 10, 26, 0, 0, TAU); c.fill();
-    });
-  }
-  soft(d, 30 * k, rgba(skin, 0.3, 0.55), (c) => { c.beginPath(); c.ellipse(350, 650, 14, 50, 0.6, 0, TAU); c.fill(); });
-  // knuckle highlights on the back of the hand
+  // soft shadows where fingers meet
+  WEBS.forEach((w, i) => soft(d, 24 * k, rgba(skin, i === 0 ? 0.25 : 0.3, 0.55), (c) => {
+    c.beginPath(); c.ellipse(w.x, w.y, 12, 30, 0, 0, TAU); c.fill();
+  }));
   maskedOnto(o, det, mask);
 
   return { canvas: out, k, skin: state.skin };
