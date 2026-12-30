@@ -348,20 +348,22 @@ function rgba(hex, a, darken = 0) {
 }
 
 /* ---------------------------------------------------------------- the hand */
-// Design space: x 0–1000, y 100–1150. Thumb, index, middle, ring, pinky.
-// wb = width at the base of the finger, wt = width at the tip.
+// A right hand seen from the back, fingers spread, palm running off the bottom of the screen.
+// Design space is about 760 × 600 (the visible area); the hand extends past it on purpose.
+// Base = where the finger meets the palm. a = lean in degrees (0 = straight up).
+// wb / wt = finger width at base / tip. Order: thumb, index, middle, ring, pinky.
 const FINGERS = [
-  { x: 330, y: 712, a: -47, len: 330, wb: 124, wt: 100 },
-  { x: 400, y: 605, a: -8, len: 430, wb: 100, wt: 84 },
-  { x: 506, y: 592, a: -1, len: 480, wb: 102, wt: 86 },
-  { x: 608, y: 605, a: 6, len: 445, wb: 100, wt: 82 },
-  { x: 700, y: 650, a: 14, len: 345, wb: 88, wt: 72 },
+  { x: 585, y: 585, a: 50, len: 245, wb: 132, wt: 100 },
+  { x: 425, y: 445, a: 7, len: 405, wb: 108, wt: 84 },
+  { x: 322, y: 442, a: -6, len: 425, wb: 108, wt: 86 },
+  { x: 232, y: 458, a: -18, len: 362, wb: 102, wt: 82 },
+  { x: 178, y: 500, a: -42, len: 255, wb: 96, wt: 74 },
 ];
 const rad = (d) => (d * Math.PI) / 180;
 
 function nailBoxInFinger(f) {
-  const w = f.wt * 0.84, h = w * 1.4;
-  return { x: -w / 2, y: -f.len - f.wt * 0.03, w, h };
+  const w = f.wt * 0.8, h = w * 1.36;
+  return { x: -w / 2, y: -f.len - f.wt * 0.02, w, h };
 }
 function nailCenterDesign(i) {
   const f = FINGERS[i], b = nailBoxInFinger(f), cy = b.y + b.h / 2, a = rad(f.a);
@@ -379,87 +381,123 @@ function fp(f, lx, ly) {
   const a = rad(f.a), c = Math.cos(a), si = Math.sin(a);
   return { x: f.x + lx * c - ly * si, y: f.y + lx * si + ly * c };
 }
-/* One finger, base-left -> around the tip -> base-right, appended to the current path. */
-function fingerOutline(ctx, f) {
-  const rt = f.wt / 2, rb = f.wb / 2;
-  ctx.save();
-  ctx.translate(f.x, f.y);
-  ctx.rotate(rad(f.a));
-  ctx.lineTo(-rb, 0);
-  ctx.bezierCurveTo(-rb, -f.len * 0.35, -rt, -f.len * 0.65, -rt, -f.len + rt);
-  ctx.arc(0, -f.len + rt, rt, Math.PI, 0);
-  ctx.bezierCurveTo(rt, -f.len * 0.65, rb, -f.len * 0.35, rb, 0);
-  ctx.restore();
-}
-/* The whole hand as one smooth outline: fingers flow into the palm through curved webbing. */
-const WEBS = [];
-function fillHand(ctx) {
-  WEBS.length = 0;
+/* One finger: slightly tapered, rounded tip, reaching down into the palm. */
+function fingerShape(ctx, f) {
+  const rt = f.wt / 2, rb = f.wb / 2, ext = f.wb;
   ctx.beginPath();
-  ctx.moveTo(352, 1320);
-  const tOut = fp(FINGERS[0], -FINGERS[0].wb / 2, 0);
-  ctx.bezierCurveTo(350, 1100, 300, 920, tOut.x, tOut.y);
-  for (let i = 0; i < FINGERS.length; i++) {
-    const f = FINGERS[i];
-    fingerOutline(ctx, f);
-    const g = FINGERS[i + 1];
-    if (!g) break;
-    const from = fp(f, f.wb / 2, 0), to = fp(g, -g.wb / 2, 0);
-    const depth = i === 0 ? 30 : 26;
-    const c1 = fp(f, f.wb / 2, depth), c2 = fp(g, -g.wb / 2, depth);
-    ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, to.x, to.y);
-    WEBS.push({ x: (c1.x + c2.x) / 2, y: (c1.y + c2.y) / 2 - 6 });
+  ctx.moveTo(-rb * 1.05, ext);
+  ctx.bezierCurveTo(-rb * 1.02, -f.len * 0.3, -rt, -f.len * 0.7, -rt, -f.len + rt * 0.9);
+  ctx.bezierCurveTo(-rt, -f.len - rt * 0.12, rt, -f.len - rt * 0.12, rt, -f.len + rt * 0.9);
+  ctx.bezierCurveTo(rt, -f.len * 0.7, rb * 1.02, -f.len * 0.3, rb * 1.05, ext);
+  ctx.closePath();
+}
+/* Where neighbouring fingers' edges meet: used to round off and shade the webs. */
+function webPoints() {
+  const out = [];
+  for (let i = 1; i < 4; i++) {
+    const a = FINGERS[i], b = FINGERS[i + 1];
+    const p = fp(a, -a.wb / 2, 0), q = fp(b, b.wb / 2, 0);
+    out.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 - 18 });
   }
-  ctx.bezierCurveTo(770, 820, 752, 1100, 740, 1320);
+  const t = FINGERS[0], ix = FINGERS[1];
+  const p = fp(ix, ix.wb / 2, 10), q = fp(t, -t.wb / 2, 0);
+  out.unshift({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+  return out;
+}
+function fillHand(ctx) {
+  const [t, ix, mid, ring, pk] = FINGERS;
+  // palm: everything between the finger bases, down past the bottom edge
+  const A = fp(pk, -pk.wb / 2, 0), D = fp(t, t.wb / 2, 0), E = fp(t, -t.wb / 2, 0);
+  ctx.beginPath();
+  ctx.moveTo(A.x, A.y);
+  ctx.lineTo(pk.x, pk.y);
+  ctx.lineTo(ring.x, ring.y);
+  ctx.lineTo(mid.x, mid.y);
+  ctx.lineTo(ix.x, ix.y);
+  const W = webPoints()[0];
+  ctx.quadraticCurveTo(W.x + 6, W.y + 14, E.x, E.y);
+  ctx.lineTo(D.x, D.y);
+  ctx.bezierCurveTo(D.x - 40, D.y + 60, 660, 700, 650, 900);
+  ctx.lineTo(215, 900);
+  ctx.bezierCurveTo(215, 700, A.x + 10, A.y + 80, A.x, A.y);
   ctx.closePath();
   ctx.fill();
+  FINGERS.forEach((f) => inFinger(ctx, f, () => { fingerShape(ctx, f); ctx.fill(); }));
+  // soften the V where fingers meet
+  webPoints().slice(1).forEach((w) => { ctx.beginPath(); ctx.arc(w.x, w.y + 10, 12, 0, TAU); ctx.fill(); });
 }
 
 /* The hand never changes while painting, so draw it once (per skin tone and size) into a bitmap. */
+const HB = { x: -160, y: -40, w: 1100, h: 960 }; // area of design space kept in the bitmap
 let handCache = null;
 function buildHandCache(k) {
   const skin = SKINS[state.skin];
-  const W = 1000 * k, H = 1300 * k;
-  const design = (c) => c.setTransform(k, 0, 0, k, 0, 0);
+  const W = HB.w * k, H = HB.h * k;
+  const design = (c) => c.setTransform(k, 0, 0, k, -HB.x * k, -HB.y * k);
 
   const mask = makeCanvas(W, H), m = mask.getContext('2d');
   design(m); m.fillStyle = '#000'; fillHand(m);
 
   const out = makeCanvas(W, H), o = out.getContext('2d');
-  // shadow on the background
-  dropShadow(o, mask, 34 * k, 16 * k, 'rgba(110,60,80,0.28)');
-  // skin, a touch lighter toward the fingertips
+  // soft shadow on the background, cast down and to the left
+  o.save();
+  o.setTransform(1, 0, 0, 1, 0, 0);
+  o.shadowColor = 'rgba(90,60,70,0.32)'; o.shadowBlur = 26 * k;
+  o.shadowOffsetX = -10 * k; o.shadowOffsetY = 14 * k;
+  o.drawImage(mask, 0, 0);
+  o.shadowColor = 'transparent';
+  o.globalCompositeOperation = 'destination-out';
+  o.drawImage(mask, 0, 0);
+  o.restore();
+
   design(o);
   o.fillStyle = skin;
   fillHand(o);
-  // roundness
-  innerShadow(o, mask, 26 * k, rgba(skin, 0.9, 0.5));
-  innerShadow(o, mask, 26 * k, rgba(skin, 0.5, 0.5));
 
-  // details: highlights, knuckle creases, shadows between fingers, cuticles
+  // lighting layer: warm shadow along every edge, light down the middle of each finger
+  innerShadow(o, mask, 22 * k, rgba(skin, 0.75, 0.42));
+  innerShadow(o, mask, 5 * k, rgba(skin, 0.35, 0.5));
+
   const det = makeCanvas(W, H), d = det.getContext('2d');
   design(d);
-  const light = 'rgba(255,255,255,0.32)';
-  const crease = rgba(skin, 0.28, 0.5);
+  const warm = (a) => rgba(skin, a, 0.45);
   FINGERS.forEach((f, i) => inFinger(d, f, () => {
-    soft(d, 16 * k, light, (c) => {
+    // highlight running along the finger, a little left of centre (light from the upper left)
+    soft(d, 14 * k, 'rgba(255,248,240,0.4)', (c) => {
+      c.lineCap = 'round'; c.lineWidth = f.wt * 0.28;
+      c.beginPath(); c.moveTo(-f.wt * 0.1, -f.len + f.wt * 1.2); c.lineTo(-f.wb * 0.08, -f.len * 0.08); c.stroke();
+    });
+    // darker on the right side of each finger
+    soft(d, 18 * k, warm(0.22), (c) => {
       c.lineCap = 'round'; c.lineWidth = f.wt * 0.22;
-      c.beginPath(); c.moveTo(-f.wt * 0.08, -f.len + f.wt * 0.7); c.lineTo(-f.wb * 0.06, -f.len * 0.15); c.stroke();
+      c.beginPath(); c.moveTo(f.wt * 0.36, -f.len + f.wt * 0.9); c.lineTo(f.wb * 0.4, 0); c.stroke();
     });
-    const y = -f.len * (i === 0 ? 0.5 : 0.56), w = f.wt * 0.3;
-    soft(d, 5 * k, rgba(skin, 0.16, 0.5), (c) => {
-      c.lineCap = 'round'; c.lineWidth = 3;
-      c.beginPath(); c.moveTo(-w, y); c.quadraticCurveTo(0, y + 5, w, y); c.stroke();
-      c.beginPath(); c.moveTo(-w * 0.7, y + 9); c.quadraticCurveTo(0, y + 13, w * 0.7, y + 9); c.stroke();
+    // knuckle wrinkles: soft pairs of shadow and light, two bands on long fingers
+    const bands = i === 0 ? [0.55] : [0.6, 0.3];
+    bands.forEach((pos) => {
+      const y = -f.len * pos, w = f.wt * 0.26;
+      for (let n = 0; n < 3; n++) {
+        const yy = y + n * 7, ww = w * (n === 1 ? 1 : 0.7);
+        soft(d, 3 * k, warm(0.15), (c) => {
+          c.lineCap = 'round'; c.lineWidth = 2.2;
+          c.beginPath(); c.moveTo(-ww, yy); c.quadraticCurveTo(0, yy + 4, ww, yy); c.stroke();
+        });
+        soft(d, 3 * k, 'rgba(255,245,235,0.35)', (c) => {
+          c.lineCap = 'round'; c.lineWidth = 2;
+          c.beginPath(); c.moveTo(-ww, yy + 3); c.quadraticCurveTo(0, yy + 7, ww, yy + 3); c.stroke();
+        });
+      }
     });
-    // cuticle / nail fold
+    // nail fold: skin a touch darker right around the nail
     const b = nailBoxInFinger(f);
-    soft(d, 5 * k, rgba(skin, 0.4, 0.45), (c) => { nailPath(c, b.x - 3, b.y + 2, b.w + 6, b.h + 5); c.fill(); });
+    soft(d, 5 * k, warm(0.4), (c) => { nailPath(c, b.x - 3, b.y + 3, b.w + 6, b.h + 3); c.fill(); });
   }));
-  // soft shadows where fingers meet
-  WEBS.forEach((w, i) => soft(d, 24 * k, rgba(skin, i === 0 ? 0.25 : 0.3, 0.55), (c) => {
-    c.beginPath(); c.ellipse(w.x, w.y, 12, 30, 0, 0, TAU); c.fill();
+  // warm shadows deep in the webs
+  webPoints().forEach((w, i) => soft(d, 16 * k, warm(i === 0 ? 0.2 : 0.26), (c) => {
+    c.beginPath(); c.ellipse(w.x, w.y - 4, 9, 22, 0, 0, TAU); c.fill();
   }));
+  // gentle light across the back of the hand
+  soft(d, 60 * k, 'rgba(255,248,240,0.22)', (c) => { c.beginPath(); c.ellipse(380, 560, 130, 50, -0.1, 0, TAU); c.fill(); });
   maskedOnto(o, det, mask);
 
   return { canvas: out, k, skin: state.skin };
@@ -468,7 +506,7 @@ function buildHandCache(k) {
 function drawHandDesign(ctx, now) {
   const fitK = Math.min(2, Math.max(0.6, handFit().s * DPR));
   if (!handCache || handCache.skin !== state.skin || Math.abs(handCache.k - fitK) > 0.01) handCache = buildHandCache(fitK);
-  ctx.drawImage(handCache.canvas, 0, 0, 1000, 1300);
+  ctx.drawImage(handCache.canvas, HB.x, HB.y, HB.w, HB.h);
   FINGERS.forEach((f, i) => inFinger(ctx, f, () => {
     const b = nailBoxInFinger(f);
     drawNail(ctx, nails[i], b.x, b.y, b.w, b.h, now);
@@ -544,8 +582,10 @@ function resize() {
 }
 
 function handFit() {
-  const s = Math.min((HH - 24) / 760, HW / 760);
-  return { s, ox: HW / 2 - 452 * s, oy: 22 - 92 * s };
+  // keep every nail on screen; the palm runs off the bottom
+  const s = Math.min(HW / 840, (HH - 10) / 610);
+  const oy = HH - 600 * s;
+  return { s, ox: HW / 2 - 385 * s, oy };
 }
 
 /* Where the nail sits on the close-up screen. */
