@@ -388,10 +388,10 @@ function fillHand(ctx) {
   ctx.roundRect(322, 575, 432, 335, [110, 110, 120, 120]);
   ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(380, 800); ctx.lineTo(700, 800);
-  ctx.bezierCurveTo(690, 900, 670, 980, 668, 1160);
-  ctx.lineTo(402, 1160);
-  ctx.bezierCurveTo(400, 980, 385, 900, 380, 800);
+  ctx.moveTo(322, 740); ctx.lineTo(754, 740);
+  ctx.bezierCurveTo(756, 900, 742, 1050, 732, 1300);
+  ctx.lineTo(352, 1300);
+  ctx.bezierCurveTo(340, 1050, 320, 900, 322, 740);
   ctx.fill();
   FINGERS.forEach((f) => inFinger(ctx, f, () => { ctx.beginPath(); fingerPath(ctx, f); ctx.fill(); }));
 }
@@ -400,7 +400,7 @@ function fillHand(ctx) {
 let handCache = null;
 function buildHandCache(k) {
   const skin = SKINS[state.skin];
-  const W = 1000 * k, H = 1160 * k;
+  const W = 1000 * k, H = 1300 * k;
   const design = (c) => c.setTransform(k, 0, 0, k, 0, 0);
 
   const mask = makeCanvas(W, H), m = mask.getContext('2d');
@@ -416,7 +416,6 @@ function buildHandCache(k) {
   // roundness
   innerShadow(o, mask, 26 * k, rgba(skin, 0.9, 0.5));
   innerShadow(o, mask, 26 * k, rgba(skin, 0.5, 0.5));
-  innerShadow(o, mask, 6 * k, rgba(skin, 0.45, 0.6));
 
   // details: highlights, knuckle creases, shadows between fingers, cuticles
   const det = makeCanvas(W, H), d = det.getContext('2d');
@@ -428,17 +427,11 @@ function buildHandCache(k) {
       c.lineCap = 'round'; c.lineWidth = f.wt * 0.22;
       c.beginPath(); c.moveTo(-f.wt * 0.08, -f.len + f.wt * 0.7); c.lineTo(-f.wb * 0.06, -f.len * 0.15); c.stroke();
     });
-    const joints = i === 0 ? [0.5] : [0.56, 0.24];
-    joints.forEach((j, ji) => {
-      const y = -f.len * j, w = (ji ? f.wb : f.wt) * 0.38;
-      soft(d, 3 * k, crease, (c) => {
-        c.lineCap = 'round'; c.lineWidth = 3;
-        for (let n = 0; n < 3; n++) {
-          const yy = y + n * 9 - 9, ww = w * (n === 1 ? 1 : 0.75);
-          c.beginPath(); c.moveTo(-ww, yy); c.quadraticCurveTo(0, yy + 6, ww, yy); c.stroke();
-        }
-      });
-      soft(d, 14 * k, rgba(skin, 0.1, 0.5), (c) => { c.beginPath(); c.ellipse(0, y, w * 1.1, 16, 0, 0, TAU); c.fill(); });
+    const y = -f.len * (i === 0 ? 0.5 : 0.56), w = f.wt * 0.3;
+    soft(d, 5 * k, rgba(skin, 0.16, 0.5), (c) => {
+      c.lineCap = 'round'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(-w, y); c.quadraticCurveTo(0, y + 5, w, y); c.stroke();
+      c.beginPath(); c.moveTo(-w * 0.7, y + 9); c.quadraticCurveTo(0, y + 13, w * 0.7, y + 9); c.stroke();
     });
     // cuticle / nail fold
     const b = nailBoxInFinger(f);
@@ -447,22 +440,21 @@ function buildHandCache(k) {
   // shadows where fingers meet
   for (let i = 1; i < 4; i++) {
     const a = FINGERS[i], b = FINGERS[i + 1];
-    soft(d, 26 * k, rgba(skin, 0.3, 0.55), (c) => {
+    soft(d, 26 * k, rgba(skin, 0.18, 0.55), (c) => {
       c.beginPath(); c.ellipse((a.x + b.x) / 2, Math.max(a.y, b.y) - 30, 10, 26, 0, 0, TAU); c.fill();
     });
   }
   soft(d, 30 * k, rgba(skin, 0.3, 0.55), (c) => { c.beginPath(); c.ellipse(350, 650, 14, 50, 0.6, 0, TAU); c.fill(); });
   // knuckle highlights on the back of the hand
-  soft(d, 50 * k, 'rgba(255,255,255,0.16)', (c) => { c.beginPath(); c.ellipse(540, 730, 130, 60, 0, 0, TAU); c.fill(); });
   maskedOnto(o, det, mask);
 
   return { canvas: out, k, skin: state.skin };
 }
 
 function drawHandDesign(ctx, now) {
-  const fitK = Math.min(2.2, Math.max(0.6, handFit().s * DPR));
+  const fitK = Math.min(2, Math.max(0.6, handFit().s * DPR));
   if (!handCache || handCache.skin !== state.skin || Math.abs(handCache.k - fitK) > 0.01) handCache = buildHandCache(fitK);
-  ctx.drawImage(handCache.canvas, 0, 0, 1000, 1160);
+  ctx.drawImage(handCache.canvas, 0, 0, 1000, 1300);
   FINGERS.forEach((f, i) => inFinger(ctx, f, () => {
     const b = nailBoxInFinger(f);
     drawNail(ctx, nails[i], b.x, b.y, b.w, b.h, now);
@@ -513,7 +505,7 @@ function buildFingerCache() {
   });
   const jy = L.y + L.h * 1.2;
   if (jy < SH - 10) {
-    soft(d, 4 * DPR, rgba(skin, 0.28, 0.5), (c) => {
+    soft(d, 6 * DPR, rgba(skin, 0.14, 0.5), (c) => {
       c.lineCap = 'round'; c.lineWidth = 4;
       for (let n = 0; n < 3; n++) {
         const yy = jy + n * 16, ww = fw * (n === 1 ? 0.28 : 0.2);
@@ -538,8 +530,8 @@ function resize() {
 }
 
 function handFit() {
-  const s = Math.min(HW / 920, (HH - 100) / 880);
-  return { s, ox: HW / 2 - 470 * s, oy: HH / 2 + 40 - 560 * s };
+  const s = Math.min((HH - 24) / 760, HW / 760);
+  return { s, ox: HW / 2 - 452 * s, oy: 22 - 92 * s };
 }
 
 /* Where the nail sits on the close-up screen. */
