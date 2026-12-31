@@ -545,7 +545,7 @@ function drawBrushCursor(ctx, now, L) {
   ctx.save();
   ctx.globalAlpha = fade;
   ctx.translate(brushCur.x, brushCur.y);
-  ctx.rotate(0.6 + brushCur.tilt);       // handle leans up and to the right
+  ctx.rotate(-0.6 + brushCur.tilt);      // handle leans up and to the left, clear of a right hand
   ctx.scale(S, S);
   ctx.shadowColor = 'rgba(60,20,40,0.3)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 6;
   // cap / handle (like a polish bottle lid)
