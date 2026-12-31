@@ -276,3 +276,7 @@ button svg { width: 100%; height: 100%; display: block; pointer-events: none; }
     #FF4D6A 0 17%, #FF9A3D 17% 33%, #FFE14D 33% 50%,
     #5BD15B 50% 67%, #3D8BFF 67% 83%, #A259FF 83% 100%);
 }
+
+/* ---------- Light colors stay visible ---------- */
+.light-pick { --pbg: #A48FA2; --edge: rgba(59, 46, 58, 0.55); }
+.light-pick .tray .swatch.sticker { background: #D8C4D5; }
