@@ -18,7 +18,9 @@ const SKINS = ['#FFE3D0', '#F6CBA8', '#E2AE85', '#C68B5F', '#9C6441', '#6B4429']
 const SHAPES = ['square', 'round', 'oval', 'almond', 'stiletto'];
 // where each shape's tip starts, as a fraction of the nail box (square is the shortest)
 const SHAPE_TOP = { square: 0.2045, round: 0.16, oval: 0.1, almond: 0.02, stiletto: 0 };
-const STICKERS = ['heart', 'star', 'flower', 'gem', 'emerald', 'pearl', 'bow', 'butterfly', 'rainbow'];
+const STICKERS = ['heart', 'star', 'flower', 'bow', 'butterfly', 'gem', 'emerald', 'roundgem', 'heartgem', 'pearl', 'rainbow'];
+const GEMS = ['gem', 'emerald', 'roundgem', 'heartgem'];   // these twinkle
+// everything except the pearl and the rainbow takes the selected color
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
@@ -181,26 +183,27 @@ function drawSticker(ctx, type, x, y, s, color = state.color) {
   if (type === 'heart') {
     heartPath(ctx, x, y + s * 0.05, s);
     const g = ctx.createLinearGradient(x, y - s / 2, x, y + s / 2);
-    g.addColorStop(0, '#FF7FB0'); g.addColorStop(1, '#E8174F');
+    g.addColorStop(0, shade(color, 0.35)); g.addColorStop(1, shade(color, -0.18));
     ctx.fillStyle = g; ctx.fill(); outline();
     ctx.beginPath(); ctx.ellipse(x - s * 0.24, y - s * 0.17, s * 0.09, s * 0.05, -0.7, 0, TAU);
     ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
   } else if (type === 'star') {
     starPath(ctx, x, y + s * 0.03, s * 0.52, 5, 0.48);
     const g = ctx.createLinearGradient(x, y - s / 2, x, y + s / 2);
-    g.addColorStop(0, '#FFF27A'); g.addColorStop(1, '#FFB300');
+    g.addColorStop(0, shade(color, 0.4)); g.addColorStop(1, shade(color, -0.1));
     ctx.fillStyle = g; ctx.fill(); outline();
-    ctx.fillStyle = '#7A4A00';
+    const face = shade(color, -0.65);
+    ctx.fillStyle = face;
     ctx.beginPath(); ctx.arc(x - s * 0.1, y + s * 0.02, s * 0.04, 0, TAU); ctx.arc(x + s * 0.1, y + s * 0.02, s * 0.04, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.arc(x, y + s * 0.08, s * 0.07, 0.2, Math.PI - 0.2); ctx.lineWidth = s * 0.025; ctx.strokeStyle = '#7A4A00'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y + s * 0.08, s * 0.07, 0.2, Math.PI - 0.2); ctx.lineWidth = s * 0.025; ctx.strokeStyle = face; ctx.stroke();
   } else if (type === 'flower') {
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * TAU - Math.PI / 2;
       ctx.beginPath(); ctx.arc(x + Math.cos(a) * s * 0.25, y + Math.sin(a) * s * 0.25, s * 0.2, 0, TAU);
-      ctx.fillStyle = i % 2 ? '#FFC2E0' : '#FF8CC6'; ctx.fill();
+      ctx.fillStyle = i % 2 ? shade(color, 0.4) : shade(color, 0.1); ctx.fill();
     }
     ctx.shadowColor = 'transparent';
-    ctx.beginPath(); ctx.arc(x, y, s * 0.15, 0, TAU); ctx.fillStyle = '#FFD93D'; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, s * 0.15, 0, TAU); ctx.fillStyle = color === '#FFE14D' ? '#FF9A3D' : '#FFD93D'; ctx.fill();
     ctx.beginPath(); ctx.arc(x - s * 0.04, y - s * 0.04, s * 0.05, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
   } else if (type === 'gem') {
     const r = s * 0.48;
@@ -224,21 +227,55 @@ function drawSticker(ctx, type, x, y, s, color = state.color) {
     };
     const outer = oct(s * 0.62, s * 0.82, s * 0.14), inner = oct(s * 0.36, s * 0.54, s * 0.08);
     const poly = (pts, c) => { ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.closePath(); if (c) { ctx.fillStyle = c; ctx.fill(); } };
-    poly(outer, '#0B8A4C');
+    poly(outer, shade(color, -0.3));
     outline();
     ctx.shadowColor = 'transparent';
-    const shades = ['#3FD58A', '#2BBF74', '#0E9A55', '#067040', '#05603A', '#0A7D47', '#1FAE66', '#35CC80'];
+    const shades = [0.35, 0.2, -0.05, -0.35, -0.45, -0.25, 0.1, 0.3].map((t) => shade(color, t));
     for (let i = 0; i < 8; i++) {
       const j = (i + 1) % 8;
       poly([outer[i], outer[j], inner[j], inner[i]], shades[i]);
     }
     const tg = ctx.createLinearGradient(x - s * 0.2, y - s * 0.3, x + s * 0.2, y + s * 0.3);
-    tg.addColorStop(0, '#7EF0B4'); tg.addColorStop(0.5, '#25C26F'); tg.addColorStop(1, '#0D8E50');
+    tg.addColorStop(0, shade(color, 0.5)); tg.addColorStop(0.5, shade(color, 0.05)); tg.addColorStop(1, shade(color, -0.25));
     poly(inner, tg);
     ctx.globalAlpha = 0.5;
     poly([[x - s * 0.15, y - s * 0.24], [x - s * 0.05, y - s * 0.24], [x - s * 0.15, y - s * 0.02]], '#FFFFFF');
     ctx.globalAlpha = 1;
     sparklePath(ctx, x - s * 0.12, y - s * 0.2, s * 0.1); ctx.fillStyle = '#fff'; ctx.fill();
+  } else if (type === 'roundgem') {
+    // round brilliant: facets radiating from an octagonal table
+    const r = s * 0.42, n = 8;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
+    ctx.fillStyle = shade(color, -0.2); ctx.fill(); outline();
+    ctx.shadowColor = 'transparent';
+    const P = (rr, i) => [x + Math.cos((i / n) * TAU - Math.PI / 2) * rr, y + Math.sin((i / n) * TAU - Math.PI / 2) * rr];
+    for (let i = 0; i < n; i++) {
+      const [ax, ay] = P(r * 0.98, i), [bx, by] = P(r * 0.98, i + 1), [cx2, cy2] = P(r * 0.5, i + 0.5);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(cx2, cy2); ctx.closePath();
+      ctx.fillStyle = shade(color, [0.35, 0.15, -0.1, -0.35, -0.4, -0.15, 0.1, 0.3][i]); ctx.fill();
+    }
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) { const [px, py] = P(r * 0.5, i + 0.5); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.closePath();
+    const tg = ctx.createLinearGradient(x - r * 0.5, y - r * 0.5, x + r * 0.5, y + r * 0.5);
+    tg.addColorStop(0, shade(color, 0.55)); tg.addColorStop(1, shade(color, 0));
+    ctx.fillStyle = tg; ctx.fill();
+    sparklePath(ctx, x - r * 0.3, y - r * 0.35, r * 0.28); ctx.fillStyle = '#fff'; ctx.fill();
+  } else if (type === 'heartgem') {
+    heartPath(ctx, x, y + s * 0.05, s);
+    ctx.fillStyle = shade(color, -0.25); ctx.fill(); outline();
+    ctx.shadowColor = 'transparent';
+    // lighter inner heart for the table, darker sides for the facets
+    ctx.save();
+    heartPath(ctx, x, y + s * 0.05, s); ctx.clip();
+    ctx.fillStyle = shade(color, 0.2);
+    ctx.beginPath(); ctx.moveTo(x - s * 0.6, y - s * 0.6); ctx.lineTo(x, y - s * 0.6); ctx.lineTo(x, y + s * 0.5); ctx.lineTo(x - s * 0.6, y + s * 0.5); ctx.fill();
+    ctx.restore();
+    heartPath(ctx, x, y + s * 0.02, s * 0.55);
+    const tg = ctx.createLinearGradient(x - s * 0.2, y - s * 0.2, x + s * 0.2, y + s * 0.2);
+    tg.addColorStop(0, shade(color, 0.6)); tg.addColorStop(1, shade(color, 0.1));
+    ctx.fillStyle = tg; ctx.fill();
+    sparklePath(ctx, x - s * 0.18, y - s * 0.14, s * 0.1); ctx.fillStyle = '#fff'; ctx.fill();
   } else if (type === 'pearl') {
     const r = s * 0.36;
     ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
@@ -248,7 +285,7 @@ function drawSticker(ctx, type, x, y, s, color = state.color) {
     ctx.shadowColor = 'transparent';
     ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.38, r * 0.18, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
   } else if (type === 'bow') {
-    const c1 = '#FF5FA2', c2 = '#E0307E';
+    const c1 = shade(color, 0.05), c2 = shade(color, -0.25);
     ctx.fillStyle = c1;
     ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x - s * 0.2, y - s * 0.45, x - s * 0.6, y - s * 0.3, x - s * 0.5, y + s * 0.05);
     ctx.bezierCurveTo(x - s * 0.45, y + s * 0.3, x - s * 0.2, y + s * 0.2, x, y); ctx.fill();
@@ -261,13 +298,13 @@ function drawSticker(ctx, type, x, y, s, color = state.color) {
     ctx.beginPath(); ctx.ellipse(x + s * 0.3, y - s * 0.12, s * 0.08, s * 0.04, 0.5, 0, TAU); ctx.fill();
   } else if (type === 'butterfly') {
     const wing = (dx, dy, rx, ry, rot, c) => { ctx.beginPath(); ctx.ellipse(x + dx, y + dy, rx, ry, rot, 0, TAU); ctx.fillStyle = c; ctx.fill(); };
-    wing(-s * 0.22, -s * 0.12, s * 0.22, s * 0.17, -0.5, '#A259FF');
-    wing(s * 0.22, -s * 0.12, s * 0.22, s * 0.17, 0.5, '#A259FF');
-    wing(-s * 0.17, s * 0.15, s * 0.14, s * 0.12, 0.5, '#7FD8FF');
-    wing(s * 0.17, s * 0.15, s * 0.14, s * 0.12, -0.5, '#7FD8FF');
+    wing(-s * 0.22, -s * 0.12, s * 0.22, s * 0.17, -0.5, shade(color, -0.05));
+    wing(s * 0.22, -s * 0.12, s * 0.22, s * 0.17, 0.5, shade(color, -0.05));
+    wing(-s * 0.17, s * 0.15, s * 0.14, s * 0.12, 0.5, shade(color, 0.4));
+    wing(s * 0.17, s * 0.15, s * 0.14, s * 0.12, -0.5, shade(color, 0.4));
     ctx.shadowColor = 'transparent';
-    wing(-s * 0.24, -s * 0.13, s * 0.07, s * 0.06, 0, '#FFE14D');
-    wing(s * 0.24, -s * 0.13, s * 0.07, s * 0.06, 0, '#FFE14D');
+    wing(-s * 0.24, -s * 0.13, s * 0.07, s * 0.06, 0, shade(color, 0.7));
+    wing(s * 0.24, -s * 0.13, s * 0.07, s * 0.06, 0, shade(color, 0.7));
     ctx.beginPath(); ctx.ellipse(x, y, s * 0.05, s * 0.28, 0, 0, TAU); ctx.fillStyle = '#4A2E5C'; ctx.fill();
     ctx.lineWidth = s * 0.02; ctx.strokeStyle = '#4A2E5C';
     ctx.beginPath(); ctx.moveTo(x, y - s * 0.25); ctx.quadraticCurveTo(x - s * 0.05, y - s * 0.4, x - s * 0.13, y - s * 0.42); ctx.stroke();
@@ -637,7 +674,7 @@ nailCanvas.addEventListener('pointerdown', (e) => {
     applyPattern(nail, t); sfx.fill(); burst(p.sx, p.sy, 16);
   } else if (t === 'sticker') {
     clipped(nail, (ctx) => drawSticker(ctx, state.sticker, p.x, p.y, 150));
-    if (['gem', 'emerald', 'pearl', 'star'].includes(state.sticker)) addTwinkle(nail, p.x - 25, p.y - 30, 22);
+    if ([...GEMS, 'pearl', 'star'].includes(state.sticker)) addTwinkle(nail, p.x - 25, p.y - 30, 22);
     sfx.sticker(); burst(p.sx, p.sy, 10, ['#FFFFFF', '#FFE14D', '#FF9FD0']);
   }
 });
@@ -810,7 +847,7 @@ function refreshSound() {
 let paletteMode = null;
 function refreshPalette() {
   const pal = $('#palette');
-  const mode = state.tool === 'sticker' ? 'stickers' : 'colors';
+  const mode = 'colors';
   if (mode !== paletteMode) {
     paletteMode = mode;
     pal.innerHTML = '';
@@ -835,27 +872,44 @@ function refreshPalette() {
       w.className = 'swatch wheel-swatch';
       w.addEventListener('click', () => { sfx.sparkle(); openWheel(); });
       pal.appendChild(w);
-    } else {
-      STICKERS.forEach((s) => {
-        const b = document.createElement('button');
-        b.className = 'swatch sticker';
-        b.dataset.sticker = s;
-        const cv = document.createElement('canvas');
-        cv.width = cv.height = 120;
-        drawSticker(cv.getContext('2d'), s, 60, 62, 100);
-        b.appendChild(cv);
-        b.addEventListener('click', () => { state.sticker = s; sfx.sticker(); refreshPalette(); });
-        pal.appendChild(b);
-      });
     }
   }
   pal.querySelectorAll('.swatch').forEach((b) => {
     const on = b.classList.contains('wheel-swatch')
       ? !COLORS.includes(state.color) && !state.recent.includes(state.color)
-      : mode === 'colors' ? b.dataset.color === state.color : b.dataset.sticker === state.sticker;
+      : b.dataset.color === state.color;
     b.classList.toggle('on', on);
   });
   pal.style.setProperty('--custom', state.customColor);
+  refreshTray();
+}
+
+/* Sticker tray: shown with the sticker tool; icons follow the selected color. */
+let trayColor = null;
+function refreshTray() {
+  const tray = $('#tray');
+  if (!tray.children.length) {
+    STICKERS.forEach((st) => {
+      const b = document.createElement('button');
+      b.className = 'swatch sticker';
+      b.dataset.sticker = st;
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 120;
+      b.appendChild(cv);
+      b.addEventListener('click', () => { state.sticker = st; sfx.sticker(); refreshTray(); });
+      tray.appendChild(b);
+    });
+  }
+  tray.classList.toggle('hidden', state.tool !== 'sticker');
+  if (trayColor !== state.color) {
+    trayColor = state.color;
+    tray.querySelectorAll('canvas').forEach((cv) => {
+      const c = cv.getContext('2d');
+      c.clearRect(0, 0, 120, 120);
+      drawSticker(c, cv.parentElement.dataset.sticker, 60, 62, 100);
+    });
+  }
+  tray.querySelectorAll('.sticker').forEach((b) => b.classList.toggle('on', b.dataset.sticker === state.sticker));
 }
 
 /* ---------------------------------------------------------------- color wheel */

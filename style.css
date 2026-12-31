@@ -87,8 +87,8 @@ button svg { width: 100%; height: 100%; display: block; pointer-events: none; }
 /* ---------- Nail screen (portrait) ---------- */
 #nailScreen {
   display: grid;
-  grid-template-areas: "top" "stage" "tools" "palette";
-  grid-template-rows: auto 1fr auto auto;
+  grid-template-areas: "top" "stage" "tray" "tools" "palette";
+  grid-template-rows: auto 1fr auto auto auto;
   grid-template-columns: 1fr;
 }
 .nail-top {
@@ -148,8 +148,8 @@ button svg { width: 100%; height: 100%; display: block; pointer-events: none; }
 /* ---------- Nail screen (landscape): colors left, tools right ---------- */
 @media (orientation: landscape) {
   #nailScreen {
-    grid-template-areas: "top top top" "palette stage tools";
-    grid-template-rows: auto 1fr;
+    grid-template-areas: "top top top" "palette stage tools" "palette tray tools";
+    grid-template-rows: auto 1fr auto;
     grid-template-columns: auto 1fr auto;
   }
   .tools, .palette {
@@ -198,3 +198,15 @@ button svg { width: 100%; height: 100%; display: block; pointer-events: none; }
 }
 #wheel { width: min(64vmin, 480px); height: min(64vmin, 480px); touch-action: none; }
 #shades { width: min(64vmin, 480px); height: 72px; border-radius: 36px; touch-action: none; }
+
+/* ---------- Sticker tray ---------- */
+.tray {
+  grid-area: tray;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 12px 4px;
+}
+.tray.hidden { display: none; }
+.tray .swatch.sticker { width: 60px; height: 60px; }
