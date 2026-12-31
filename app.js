@@ -33,6 +33,7 @@ const state = {
   sticker: 'heart',
   shape: 'square',
   customColor: '#9B5DE5',
+  recent: [],            // last few wheel picks, newest first
   wheelHS: [275, 0.6],   // hue and strength of the last wheel pick
   view: 'hand',      // hand | zoomIn | nail | zoomOut
   nail: 0,           // which nail is open
@@ -46,6 +47,7 @@ const state = {
 /* Each nail keeps its own paint layer plus a list of twinkling sparkles. */
 if (SHAPES.includes(store.get('shape', ''))) state.shape = store.get('shape', '');
 if (/^#[0-9A-F]{6}$/.test(store.get('customColor', ''))) state.customColor = store.get('customColor', '');
+state.recent = store.get('recent', '').split(',').filter((c) => /^#[0-9A-F]{6}$/.test(c)).slice(0, 5);
 { const hs = store.get('wheelHS', '').split(',').map(Number); if (hs.length === 2 && hs.every(Number.isFinite)) state.wheelHS = hs; }
 
 const nails = Array.from({ length: 5 }, () => {
@@ -798,6 +800,14 @@ function refreshPalette() {
         b.addEventListener('click', () => { state.color = c; sfx.note(i); refreshTools(); refreshPalette(); });
         pal.appendChild(b);
       });
+      state.recent.forEach((c, i) => {
+        const b = document.createElement('button');
+        b.className = 'swatch recent';
+        b.dataset.color = c;
+        b.style.background = c;
+        b.addEventListener('click', () => { state.color = c; sfx.note(i + 3); refreshTools(); refreshPalette(); });
+        pal.appendChild(b);
+      });
       const w = document.createElement('button');
       w.className = 'swatch wheel-swatch';
       w.addEventListener('click', () => { sfx.sparkle(); openWheel(); });
@@ -818,7 +828,7 @@ function refreshPalette() {
   }
   pal.querySelectorAll('.swatch').forEach((b) => {
     const on = b.classList.contains('wheel-swatch')
-      ? !COLORS.includes(state.color)
+      ? !COLORS.includes(state.color) && !state.recent.includes(state.color)
       : mode === 'colors' ? b.dataset.color === state.color : b.dataset.sticker === state.sticker;
     b.classList.toggle('on', on);
   });
@@ -887,6 +897,14 @@ function openWheel() {
   requestAnimationFrame(() => { drawWheel(); drawShades(); });
 }
 function closeWheel() { $('#wheelModal').classList.add('hidden'); }
+/* Remember a finished wheel pick as a quick swatch (palette colors aren't repeated). */
+function addRecent(c) {
+  if (COLORS.includes(c)) return;
+  state.recent = [c, ...state.recent.filter((x) => x !== c)].slice(0, 5);
+  store.set('recent', state.recent.join(','));
+  paletteMode = null;   // rebuild the swatches
+  refreshPalette();
+}
 function pickCustom(hex) {
   state.customColor = state.color = hex;
   store.set('customColor', hex);
@@ -915,6 +933,7 @@ const endWheel = (e) => {
   if (wheelDrag !== e.pointerId) return;
   wheelDrag = null;
   sfx.note(Math.round(state.wheelHS[0] / 30));
+  addRecent(state.color);
   setTimeout(closeWheel, 250);
 };
 wheelCv.addEventListener('pointerup', endWheel);
@@ -924,6 +943,7 @@ shadesCv.addEventListener('pointerdown', (e) => {
   const r = shadesCv.getBoundingClientRect();
   pickCustom(shadeAt(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))));
   sfx.note(5);
+  addRecent(state.color);
   setTimeout(closeWheel, 250);
 });
 $('#wheelModal').addEventListener('pointerdown', (e) => { if (e.target.id === 'wheelModal') closeWheel(); });
