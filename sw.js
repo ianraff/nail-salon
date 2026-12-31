@@ -1,6 +1,6 @@
 // Offline support: keep a copy of every file, serve it instantly,
 // and quietly fetch fresh copies in the background when online.
-const CACHE = 'nail-salon-v14';
+const CACHE = 'nail-salon-v15';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',

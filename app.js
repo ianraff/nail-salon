@@ -19,7 +19,9 @@ const SHAPES = ['square', 'round', 'oval', 'almond', 'stiletto'];
 // where each shape's tip starts, as a fraction of the nail box (square is the shortest)
 const SHAPE_TOP = { square: 0.2045, round: 0.16, oval: 0.1, almond: 0.02, stiletto: 0 };
 const STICKERS = ['heart', 'star', 'flower', 'bow', 'butterfly', 'gem', 'emerald', 'roundgem', 'heartgem', 'pearl', 'rainbow'];
-const GEMS = ['gem', 'emerald', 'roundgem', 'heartgem'];   // these twinkle
+const GEMS = ['gem', 'emerald', 'roundgem', 'heartgem'];
+const CHAR_FONT = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif';
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', DIGITS = '0123456789';   // these twinkle
 // everything except the pearl and the rainbow takes the selected color
 
 const store = {
@@ -35,7 +37,9 @@ const state = {
   sticker: 'heart',
   shape: 'square',
   customColor: '#9B5DE5',
-  recent: [],            // last few wheel picks, newest first
+  recent: [],
+  lower: false,          // letters page shows lowercase
+  lastChar: 'A',            // last few wheel picks, newest first
   wheelHS: [275, 0.6],   // hue and strength of the last wheel pick
   view: 'hand',      // hand | zoomIn | nail | zoomOut
   nail: 0,           // which nail is open
@@ -49,6 +53,7 @@ const state = {
 /* Each nail keeps its own paint layer plus a list of twinkling sparkles. */
 if (SHAPES.includes(store.get('shape', ''))) state.shape = store.get('shape', '');
 if (/^#[0-9A-F]{6}$/.test(store.get('customColor', ''))) state.customColor = store.get('customColor', '');
+state.lower = !!store.get('lower', '');
 state.recent = store.get('recent', '').split(',').filter((c) => /^#[0-9A-F]{6}$/.test(c)).slice(0, 5);
 { const hs = store.get('wheelHS', '').split(',').map(Number); if (hs.length === 2 && hs.every(Number.isFinite)) state.wheelHS = hs; }
 
@@ -180,7 +185,23 @@ function drawSticker(ctx, type, x, y, s, color = state.color) {
   ctx.shadowBlur = s * 0.08;
   ctx.shadowOffsetY = s * 0.04;
   const outline = (w = s * 0.04) => { ctx.shadowColor = 'transparent'; ctx.lineWidth = w; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.stroke(); };
-  if (type === 'heart') {
+  if (type.startsWith('char:')) {
+    // a letter or number: chunky rounded glyph in the color, white outline
+    const ch = type.slice(5);
+    ctx.font = `900 ${s * 0.86}px ${CHAR_FONT}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const m = ctx.measureText(ch);
+    const cy = y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+    ctx.lineWidth = s * 0.11; ctx.strokeStyle = '#fff';
+    ctx.strokeText(ch, x, cy);
+    ctx.shadowColor = 'transparent';
+    const g = ctx.createLinearGradient(x, y - s * 0.4, x, y + s * 0.4);
+    g.addColorStop(0, shade(color, 0.3)); g.addColorStop(1, shade(color, -0.15));
+    ctx.fillStyle = g;
+    ctx.fillText(ch, x, cy);
+    ctx.lineWidth = s * 0.012; ctx.strokeStyle = shade(color, -0.4);
+    ctx.strokeText(ch, x, cy);
+  } else if (type === 'heart') {
     heartPath(ctx, x, y + s * 0.05, s);
     const g = ctx.createLinearGradient(x, y - s / 2, x, y + s / 2);
     g.addColorStop(0, shade(color, 0.35)); g.addColorStop(1, shade(color, -0.18));
@@ -721,7 +742,7 @@ nailCanvas.addEventListener('pointerdown', (e) => {
   } else if (t === 'stripes' || t === 'dots' || t === 'hearts') {
     applyPattern(nail, t); sfx.fill(); burst(p.sx, p.sy, 16);
   } else if (t === 'sticker') {
-    clipped(nail, (ctx) => drawSticker(ctx, state.sticker, p.x, p.y, 150));
+    clipped(nail, (ctx) => drawSticker(ctx, state.sticker, p.x, p.y, state.sticker.startsWith('char:') ? 210 : 150));
     if ([...GEMS, 'pearl', 'star'].includes(state.sticker)) addTwinkle(nail, p.x - 25, p.y - 30, 22);
     sfx.sticker(); burst(p.sx, p.sy, 10, ['#FFFFFF', '#FFE14D', '#FF9FD0']);
   }
@@ -952,6 +973,14 @@ function refreshTray() {
       b.addEventListener('click', () => { state.sticker = st; sfx.sticker(); refreshTray(); });
       tray.appendChild(b);
     });
+    const abc = document.createElement('button');
+    abc.className = 'swatch sticker abc';
+    abc.dataset.sticker = 'char:' + state.lastChar;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 120;
+    abc.appendChild(cv);
+    abc.addEventListener('click', () => { sfx.sparkle(); openLetters(); });
+    tray.appendChild(abc);
   }
   tray.classList.toggle('hidden', state.tool !== 'sticker');
   if (trayColor !== state.color) {
@@ -964,6 +993,45 @@ function refreshTray() {
   }
   tray.querySelectorAll('.sticker').forEach((b) => b.classList.toggle('on', b.dataset.sticker === state.sticker));
 }
+
+/* ---------------------------------------------------------------- letters & numbers */
+function buildLetters() {
+  const box = $('#letterGrid'), nums = $('#numberGrid');
+  box.innerHTML = ''; nums.innerHTML = '';
+  const tile = (ch, parent) => {
+    const b = document.createElement('button');
+    b.className = 'letter-tile';
+    b.textContent = ch;
+    b.addEventListener('click', () => pickChar(ch));
+    parent.appendChild(b);
+  };
+  [...(state.lower ? LETTERS.toLowerCase() : LETTERS)].forEach((ch) => tile(ch, box));
+  [...DIGITS].forEach((ch) => tile(ch, nums));
+  $('#caseBtn').textContent = state.lower ? 'AB' : 'ab';
+}
+function openLetters() {
+  buildLetters();
+  $('#letterModal').style.setProperty('--c', state.color);
+  $('#letterModal').classList.remove('hidden');
+}
+function closeLetters() { $('#letterModal').classList.add('hidden'); }
+function pickChar(ch) {
+  state.lastChar = ch;
+  state.sticker = 'char:' + ch;
+  const abc = $('#tray .abc');
+  if (abc) abc.dataset.sticker = state.sticker;
+  trayColor = null;   // redraw the ABC tile with the new character
+  sfx.sticker();
+  refreshTray();
+  closeLetters();
+}
+$('#caseBtn').addEventListener('click', () => {
+  state.lower = !state.lower;
+  store.set('lower', state.lower ? '1' : '');
+  sfx.pop();
+  buildLetters();
+});
+$('#letterModal').addEventListener('pointerdown', (e) => { if (e.target.id === 'letterModal') closeLetters(); });
 
 /* ---------------------------------------------------------------- color wheel */
 const toHex = (r, g, b) => '#' + [r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('').toUpperCase();

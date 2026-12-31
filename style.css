@@ -209,7 +209,9 @@ button svg { width: 100%; height: 100%; display: block; pointer-events: none; }
   padding: 6px 12px 4px;
 }
 .tray.hidden { display: none; }
-.tray .swatch.sticker { width: 60px; height: 60px; }
+.tray { gap: 6px; flex-wrap: nowrap; }
+.tray .swatch.sticker { width: min(56px, 6.4vw); height: min(56px, 6.4vw); flex: none; }
+@media (orientation: landscape) { .tray .swatch.sticker { width: min(56px, 4.4vw); height: min(56px, 4.4vw); } }
 
 .wheel-ok {
   width: 104px; height: 104px;
@@ -231,3 +233,39 @@ button svg { width: 100%; height: 100%; display: block; pointer-events: none; }
   filter: drop-shadow(0 0 3px rgba(0,0,0,0.45));
 }
 .wheel-ok:active { transform: scale(0.92); }
+
+/* ---------- Letters & numbers ---------- */
+.letter-box {
+  background: #fff;
+  border-radius: 40px;
+  padding: 22px 24px 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 10px 40px rgba(120, 40, 100, 0.3);
+}
+.letter-grid {
+  display: grid;
+  grid-template-columns: repeat(10, min(68px, 7.4vw));
+  gap: 8px;
+}
+.letter-tile, .case-btn {
+  font: 900 min(44px, 4.8vw) / 1 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+  color: var(--c, #FF5FA2);
+  -webkit-text-stroke: 1px rgba(0, 0, 0, 0.25);
+  background: #FFF4FA;
+  border: 3px solid #FFD6EA;
+  border-radius: 18px;
+  aspect-ratio: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.letter-tile:active, .case-btn:active { transform: scale(0.9); background: #FFE3F1; }
+.case-btn {
+  aspect-ratio: auto;
+  width: 120px; height: 64px;
+  border-radius: 32px;
+  color: #FF5FA2;
+  -webkit-text-stroke: 0;
+}
