@@ -1,5 +1,5 @@
 // Offline support: keep a copy of every file so the app works without Wi-Fi.
-const CACHE = 'nail-salon-v22';
+const CACHE = 'nail-salon-v23';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',

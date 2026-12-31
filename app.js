@@ -1079,7 +1079,7 @@ function buildLetters() {
   };
   [...(state.lower ? LETTERS.toLowerCase() : LETTERS)].forEach((ch) => tile(ch, box));
   [...DIGITS].forEach((ch) => tile(ch, nums));
-  $('#caseBtn').textContent = state.lower ? 'AB' : 'ab';
+  document.querySelectorAll('.case-tab').forEach((t) => t.classList.toggle('on', (t.dataset.lower === '1') === state.lower));
 }
 function openLetters() {
   buildLetters();
@@ -1097,12 +1097,14 @@ function pickChar(ch) {
   refreshTray();
   closeLetters();
 }
-$('#caseBtn').addEventListener('click', () => {
-  state.lower = !state.lower;
-  store.set('lower', state.lower ? '1' : '');
+document.querySelectorAll('.case-tab').forEach((t) => t.addEventListener('click', () => {
+  const lower = t.dataset.lower === '1';
+  if (lower === state.lower) return;
+  state.lower = lower;
+  store.set('lower', lower ? '1' : '');
   sfx.pop();
   buildLetters();
-});
+}));
 $('#letterModal').addEventListener('pointerdown', (e) => { if (e.target.id === 'letterModal') closeLetters(); });
 
 /* ---------------------------------------------------------------- color wheel */
