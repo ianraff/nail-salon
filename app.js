@@ -959,6 +959,9 @@ function drawWheel() {
   ctx.lineWidth = S * 0.012; ctx.strokeStyle = '#fff'; ctx.stroke();
   ctx.lineWidth = S * 0.004; ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.stroke();
 }
+let shadeT = 0.5, wheelPreview = null;   // position on the shade strip; color being built
+{ const t = Number(store.get('shadeT', '0.5')); if (t >= 0 && t <= 1) shadeT = t; }
+function previewColor() { return shadeAt(shadeT); }
 function drawShades() {
   const W = Math.round(shadesCv.clientWidth * DPR), H = Math.round(shadesCv.clientHeight * DPR);
   if (!W) return;
@@ -968,10 +971,21 @@ function drawShades() {
   for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, shadeAt(i / 10));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
+  // slider knob
+  const r = H * 0.38, x = Math.max(r + 4, Math.min(W - r - 4, shadeT * W));
+  ctx.beginPath(); ctx.arc(x, H / 2, r, 0, TAU);
+  ctx.fillStyle = previewColor(); ctx.fill();
+  ctx.lineWidth = H * 0.09; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.lineWidth = H * 0.03; ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.stroke();
+}
+function updatePreview() {
+  wheelPreview = previewColor();
+  drawWheel(); drawShades();
+  $('#wheelOk').style.setProperty('--pick', wheelPreview);
 }
 function openWheel() {
   $('#wheelModal').classList.remove('hidden');
-  requestAnimationFrame(() => { drawWheel(); drawShades(); });
+  requestAnimationFrame(updatePreview);
 }
 function closeWheel() { $('#wheelModal').classList.add('hidden'); }
 /* Remember a finished wheel pick as a quick swatch (palette colors aren't repeated). */
@@ -982,47 +996,47 @@ function addRecent(c) {
   paletteMode = null;   // rebuild the swatches
   refreshPalette();
 }
-function pickCustom(hex) {
+function applyWheel() {
+  const hex = wheelPreview || previewColor();
   state.customColor = state.color = hex;
   store.set('customColor', hex);
   store.set('wheelHS', state.wheelHS.join(','));
+  store.set('shadeT', String(shadeT));
+  addRecent(hex);
   refreshTools(); refreshPalette();
+  sfx.sparkle();
+  closeWheel();
 }
 
-let wheelDrag = null, lastTink = 0;
-function wheelAt(e) {
+let lastTink = 0;
+const tink = () => { const now = performance.now(); if (now - lastTink > 90) { lastTink = now; sfx.tink(); } };
+/* Drag helper: keeps following the finger until it lifts; never closes the picker. */
+function dragOn(cv, move) {
+  let id = null;
+  cv.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    id = e.pointerId;
+    try { cv.setPointerCapture(id); } catch { /* ignore */ }
+    move(e);
+  });
+  cv.addEventListener('pointermove', (e) => { if (id === e.pointerId) move(e); });
+  const end = (e) => { if (id === e.pointerId) id = null; };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+}
+dragOn(wheelCv, (e) => {
   const r = wheelCv.getBoundingClientRect(), R = r.width / 2;
   const dx = e.clientX - r.left - R, dy = e.clientY - r.top - R;
   state.wheelHS = [(Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, Math.min(1, Math.hypot(dx, dy) / R)];
-  pickCustom(hsvToHex(state.wheelHS[0], state.wheelHS[1], 1));
-  drawWheel(); drawShades();
-  const now = performance.now();
-  if (now - lastTink > 90) { lastTink = now; sfx.tink(); }
-}
-wheelCv.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  wheelDrag = e.pointerId;
-  try { wheelCv.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-  wheelAt(e);
+  updatePreview(); tink();
 });
-wheelCv.addEventListener('pointermove', (e) => { if (wheelDrag === e.pointerId) wheelAt(e); });
-const endWheel = (e) => {
-  if (wheelDrag !== e.pointerId) return;
-  wheelDrag = null;
-  sfx.note(Math.round(state.wheelHS[0] / 30));
-  addRecent(state.color);
-  setTimeout(closeWheel, 250);
-};
-wheelCv.addEventListener('pointerup', endWheel);
-wheelCv.addEventListener('pointercancel', endWheel);
-shadesCv.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
+dragOn(shadesCv, (e) => {
   const r = shadesCv.getBoundingClientRect();
-  pickCustom(shadeAt(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))));
-  sfx.note(5);
-  addRecent(state.color);
-  setTimeout(closeWheel, 250);
+  shadeT = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  updatePreview(); tink();
 });
+$('#wheelOk').addEventListener('click', applyWheel);
+// tapping the dimmed background cancels and keeps the old color
 $('#wheelModal').addEventListener('pointerdown', (e) => { if (e.target.id === 'wheelModal') closeWheel(); });
 
 /* ---------------------------------------------------------------- guards */
