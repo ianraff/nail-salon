@@ -32,6 +32,8 @@ const state = {
   tool: 'brush',
   sticker: 'heart',
   shape: 'square',
+  customColor: '#9B5DE5',
+  wheelHS: [275, 0.6],   // hue and strength of the last wheel pick
   view: 'hand',      // hand | zoomIn | nail | zoomOut
   nail: 0,           // which nail is open
   anim: null,        // { start, dur, from, to, done }
@@ -43,6 +45,8 @@ const state = {
 
 /* Each nail keeps its own paint layer plus a list of twinkling sparkles. */
 if (SHAPES.includes(store.get('shape', ''))) state.shape = store.get('shape', '');
+if (/^#[0-9A-F]{6}$/.test(store.get('customColor', ''))) state.customColor = store.get('customColor', '');
+{ const hs = store.get('wheelHS', '').split(',').map(Number); if (hs.length === 2 && hs.every(Number.isFinite)) state.wheelHS = hs; }
 
 const nails = Array.from({ length: 5 }, () => {
   const canvas = document.createElement('canvas');
@@ -794,6 +798,10 @@ function refreshPalette() {
         b.addEventListener('click', () => { state.color = c; sfx.note(i); refreshTools(); refreshPalette(); });
         pal.appendChild(b);
       });
+      const w = document.createElement('button');
+      w.className = 'swatch wheel-swatch';
+      w.addEventListener('click', () => { sfx.sparkle(); openWheel(); });
+      pal.appendChild(w);
     } else {
       STICKERS.forEach((s) => {
         const b = document.createElement('button');
@@ -809,9 +817,116 @@ function refreshPalette() {
     }
   }
   pal.querySelectorAll('.swatch').forEach((b) => {
-    b.classList.toggle('on', mode === 'colors' ? b.dataset.color === state.color : b.dataset.sticker === state.sticker);
+    const on = b.classList.contains('wheel-swatch')
+      ? !COLORS.includes(state.color)
+      : mode === 'colors' ? b.dataset.color === state.color : b.dataset.sticker === state.sticker;
+    b.classList.toggle('on', on);
   });
+  pal.style.setProperty('--custom', state.customColor);
 }
+
+/* ---------------------------------------------------------------- color wheel */
+const toHex = (r, g, b) => '#' + [r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('').toUpperCase();
+function hsvToHex(h, s, v) {
+  const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return toHex(f(5) * 255, f(3) * 255, f(1) * 255);
+}
+function mixHex(a, b, t) {
+  const A = hexToRgb(a), B = hexToRgb(b);
+  return toHex(...A.map((v, i) => v + (B[i] - v) * t));
+}
+/* Shade strip: light on the left, the picked color in the middle, dark on the right. */
+function shadeAt(t) {
+  const base = hsvToHex(state.wheelHS[0], state.wheelHS[1], 1);
+  return t < 0.5 ? mixHex(base, '#FFFFFF', (0.5 - t) * 1.5) : mixHex(base, '#000000', (t - 0.5) * 1.6);
+}
+
+const wheelCv = $('#wheel'), shadesCv = $('#shades');
+let wheelImg = null;
+function drawWheel() {
+  const S = Math.round(wheelCv.clientWidth * DPR);
+  if (!S) return;
+  if (!wheelImg || wheelImg.width !== S) {
+    wheelCv.width = wheelCv.height = S;
+    const ctx = wheelCv.getContext('2d');
+    const img = ctx.createImageData(S, S), R = S / 2;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const dx = x - R + 0.5, dy = y - R + 0.5, d = Math.hypot(dx, dy) / R;
+        const i = (y * S + x) * 4;
+        if (d > 1) { img.data[i + 3] = 0; continue; }
+        const [r, g, b] = hexToRgb(hsvToHex((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, d, 1));
+        img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b;
+        img.data[i + 3] = d > 0.99 ? (1 - d) * 100 * 255 : 255;   // smooth edge
+      }
+    }
+    wheelImg = img;
+  }
+  const ctx = wheelCv.getContext('2d');
+  ctx.putImageData(wheelImg, 0, 0);
+  // marker on the current pick
+  const R = S / 2, [h, sat] = state.wheelHS, a = h * Math.PI / 180;
+  const mx = R + Math.cos(a) * sat * R, my = R + Math.sin(a) * sat * R;
+  ctx.beginPath(); ctx.arc(mx, my, S * 0.045, 0, TAU);
+  ctx.fillStyle = hsvToHex(h, sat, 1); ctx.fill();
+  ctx.lineWidth = S * 0.012; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.lineWidth = S * 0.004; ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.stroke();
+}
+function drawShades() {
+  const W = Math.round(shadesCv.clientWidth * DPR), H = Math.round(shadesCv.clientHeight * DPR);
+  if (!W) return;
+  shadesCv.width = W; shadesCv.height = H;
+  const ctx = shadesCv.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, W, 0);
+  for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, shadeAt(i / 10));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+}
+function openWheel() {
+  $('#wheelModal').classList.remove('hidden');
+  requestAnimationFrame(() => { drawWheel(); drawShades(); });
+}
+function closeWheel() { $('#wheelModal').classList.add('hidden'); }
+function pickCustom(hex) {
+  state.customColor = state.color = hex;
+  store.set('customColor', hex);
+  store.set('wheelHS', state.wheelHS.join(','));
+  refreshTools(); refreshPalette();
+}
+
+let wheelDrag = null, lastTink = 0;
+function wheelAt(e) {
+  const r = wheelCv.getBoundingClientRect(), R = r.width / 2;
+  const dx = e.clientX - r.left - R, dy = e.clientY - r.top - R;
+  state.wheelHS = [(Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, Math.min(1, Math.hypot(dx, dy) / R)];
+  pickCustom(hsvToHex(state.wheelHS[0], state.wheelHS[1], 1));
+  drawWheel(); drawShades();
+  const now = performance.now();
+  if (now - lastTink > 90) { lastTink = now; sfx.tink(); }
+}
+wheelCv.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  wheelDrag = e.pointerId;
+  try { wheelCv.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+  wheelAt(e);
+});
+wheelCv.addEventListener('pointermove', (e) => { if (wheelDrag === e.pointerId) wheelAt(e); });
+const endWheel = (e) => {
+  if (wheelDrag !== e.pointerId) return;
+  wheelDrag = null;
+  sfx.note(Math.round(state.wheelHS[0] / 30));
+  setTimeout(closeWheel, 250);
+};
+wheelCv.addEventListener('pointerup', endWheel);
+wheelCv.addEventListener('pointercancel', endWheel);
+shadesCv.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  const r = shadesCv.getBoundingClientRect();
+  pickCustom(shadeAt(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))));
+  sfx.note(5);
+  setTimeout(closeWheel, 250);
+});
+$('#wheelModal').addEventListener('pointerdown', (e) => { if (e.target.id === 'wheelModal') closeWheel(); });
 
 /* ---------------------------------------------------------------- guards */
 // No pinch-zoom, double-tap zoom, long-press menus or pull-to-refresh.
