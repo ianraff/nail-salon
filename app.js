@@ -533,6 +533,53 @@ function renderNailScreen(now) {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+  drawBrushCursor(ctx, now, L);
+}
+
+/* A nail-polish brush that follows her finger while she paints. */
+const brushCur = { x: 0, y: 0, tilt: 0, down: false, upAt: 0 };
+function drawBrushCursor(ctx, now, L) {
+  const fade = brushCur.down ? 1 : 1 - (now - brushCur.upAt) / 220;
+  if (fade <= 0) return;
+  const S = Math.max(0.7, Math.min(1.3, L.w / 420));   // size follows the nail
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.translate(brushCur.x, brushCur.y);
+  ctx.rotate(0.6 + brushCur.tilt);       // handle leans up and to the right
+  ctx.scale(S, S);
+  ctx.shadowColor = 'rgba(60,20,40,0.3)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 6;
+  // cap / handle (like a polish bottle lid)
+  const hg = ctx.createLinearGradient(-17, 0, 17, 0);
+  hg.addColorStop(0, '#2A2030'); hg.addColorStop(0.35, '#5A4A63'); hg.addColorStop(1, '#1C1522');
+  ctx.fillStyle = hg;
+  ctx.beginPath(); ctx.roundRect(-17, -250, 34, 150, 12); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath(); ctx.roundRect(-10, -240, 6, 128, 3); ctx.fill();
+  // stem
+  ctx.fillStyle = '#E9E4EC';
+  ctx.fillRect(-4, -104, 8, 50);
+  // bristles dipped in the color, coming to a soft point at her finger
+  const c = state.color;
+  ctx.beginPath();
+  ctx.moveTo(-11, -58);
+  ctx.bezierCurveTo(-13, -30, -9, -8, 0, 2);
+  ctx.bezierCurveTo(9, -8, 13, -30, 11, -58);
+  ctx.closePath();
+  const bg = ctx.createLinearGradient(-12, 0, 12, 0);
+  bg.addColorStop(0, shade(c, 0.25)); bg.addColorStop(0.5, c); bg.addColorStop(1, shade(c, -0.25));
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = shade(c, -0.35); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.beginPath(); ctx.ellipse(-4, -34, 2.5, 14, 0.05, 0, TAU); ctx.fill();
+  if (state.tool !== 'brush') {          // glitter or shimmer: sparkly tip
+    for (let i = 0; i < 7; i++) {
+      const t = (i * 0.37 + now * 0.0006) % 1;
+      ctx.fillStyle = i % 2 ? '#fff' : '#FFE9A8';
+      ctx.beginPath(); ctx.arc(Math.sin(i * 2.3) * 7 * (1 - t * 0.4), -52 + t * 46, 1.8, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 function burst(x, y, n = 14, colors) {
@@ -665,6 +712,7 @@ nailCanvas.addEventListener('pointerdown', (e) => {
   const t = state.tool;
   if (t === 'brush' || t === 'glitter' || t === 'shimmer') {
     stroke = { id: e.pointerId, x: p.x, y: p.y, dist: 0, lastSound: 0 };
+    Object.assign(brushCur, { x: p.sx, y: p.sy, tilt: 0, down: true });
     try { nailCanvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     paintSegment(nail, p.x, p.y, p.x + 0.1, p.y + 0.1);
     t === 'glitter' ? sfx.tink() : sfx.swish();
@@ -686,6 +734,9 @@ nailCanvas.addEventListener('pointermove', (e) => {
     const p = toNail(ev);
     paintSegment(nails[state.nail], stroke.x, stroke.y, p.x, p.y);
     stroke.x = p.x; stroke.y = p.y;
+    // lean the brush a little against the direction she's moving
+    brushCur.tilt += (Math.max(-0.35, Math.min(0.35, -(p.sx - brushCur.x) * 0.02)) - brushCur.tilt) * 0.25;
+    brushCur.x = p.sx; brushCur.y = p.sy;
   }
   const now = performance.now();
   if (now - stroke.lastSound > 110) {
@@ -693,7 +744,9 @@ nailCanvas.addEventListener('pointermove', (e) => {
     state.tool === 'glitter' ? sfx.tink() : sfx.swish();
   }
 });
-const endStroke = (e) => { if (stroke && e.pointerId === stroke.id) stroke = null; };
+const endStroke = (e) => {
+  if (stroke && e.pointerId === stroke.id) { stroke = null; brushCur.down = false; brushCur.upAt = performance.now(); }
+};
 nailCanvas.addEventListener('pointerup', endStroke);
 nailCanvas.addEventListener('pointercancel', endStroke);
 
