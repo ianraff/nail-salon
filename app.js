@@ -856,7 +856,7 @@ const ICONS = {
   wash: `<svg viewBox="0 0 64 64"><circle cx="24" cy="38" r="15" fill="#CDEFFF" stroke="#5BB8E8" stroke-width="3"/><circle cx="44" cy="22" r="10" fill="#CDEFFF" stroke="#5BB8E8" stroke-width="3"/><circle cx="48" cy="46" r="7" fill="#CDEFFF" stroke="#5BB8E8" stroke-width="3"/><circle cx="19" cy="32" r="4" fill="#fff"/><circle cx="41" cy="18" r="3" fill="#fff"/><circle cx="46" cy="44" r="2" fill="#fff"/></svg>`,
   soundOn: `<svg viewBox="0 0 64 64"><path d="M10 25h10l13-11v36L20 39H10z" fill="#FF5FA2"/><path d="M40 23c4 5 4 13 0 18M46 17c8 8 8 22 0 30" stroke="#FF5FA2" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
   soundOff: `<svg viewBox="0 0 64 64"><path d="M10 25h10l13-11v36L20 39H10z" fill="#C9B6C2"/><path d="M41 24l14 16M55 24L41 40" stroke="#C9B6C2" stroke-width="4" stroke-linecap="round"/></svg>`,
-  brush: `<svg viewBox="0 0 64 64"><rect x="26" y="4" width="12" height="26" rx="4" fill="#3B2E3A"/><path d="M24 30h16l-2 12c-1 6-11 6-12 0z" fill="var(--c)" stroke="#3B2E3A" stroke-width="2"/><path d="M27 33h4l-1 9" stroke="#fff" stroke-opacity=".6" stroke-width="2" fill="none"/><path d="M8 58c8-6 16 0 24-4s14 2 24-2" stroke="var(--edge, transparent)" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M8 58c8-6 16 0 24-4s14 2 24-2" stroke="var(--c)" stroke-width="6" fill="none" stroke-linecap="round"/></svg>`,
+  brush: `<svg viewBox="0 0 64 64"><path d="M6 57c7-5 14 0 21-3s12 1 20-2" stroke="var(--edge, transparent)" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M6 57c7-5 14 0 21-3s12 1 20-2" stroke="var(--c)" stroke-width="6" fill="none" stroke-linecap="round"/><g transform="rotate(32 34 30)"><rect x="28" y="-2" width="12" height="28" rx="4" fill="#3B2E3A"/><rect x="31" y="1" width="3" height="21" rx="1.5" fill="#fff" fill-opacity=".35"/><rect x="32.5" y="25" width="3" height="9" fill="#D6CEDA"/><path d="M28 34c-1 7 2 13 6 17 4-4 7-10 6-17z" fill="var(--c)" stroke="#3B2E3A" stroke-width="1.6" stroke-linejoin="round"/><path d="M31 37c0 4 1 7 2 9" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" fill="none" stroke-linecap="round"/></g></svg>`,
   glitter: `<svg viewBox="0 0 64 64"><path d="M30 6q3 15 18 18-15 3-18 18-3-15-18-18 15-3 18-18z" fill="var(--c)" stroke="#3B2E3A" stroke-width="1.5" stroke-linejoin="round"/><path d="M50 36q2 8 9 9-7 2-9 9-2-7-9-9 7-1 9-9z" fill="#FFD86B"/><path d="M14 42q1.5 6 7 7-5.5 1.5-7 7-1.5-5.5-7-7 5.5-1 7-7z" fill="#FF9FD0"/><circle cx="46" cy="10" r="2.5" fill="#FFD86B"/><circle cx="8" cy="20" r="2" fill="var(--c)"/><circle cx="34" cy="54" r="2.5" fill="var(--c)"/></svg>`,
   shimmer: `<svg viewBox="0 0 64 64"><defs><linearGradient id="sh" x1="0" x2="1"><stop offset="0" stop-color="var(--c)"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="var(--c)"/></linearGradient></defs><path d="M6 44c10-18 20 6 30-12s16-6 22-10" stroke="url(#sh)" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M6 44c10-18 20 6 30-12s16-6 22-10" stroke="#3B2E3A" stroke-opacity=".25" stroke-width="16" fill="none" stroke-linecap="round" style="mix-blend-mode:multiply"/><path d="M47 8q1.5 5 6 6-4.5 1-6 6-1-5-6-6 5-1 6-6z" fill="#FFD86B"/></svg>`,
   fill: `<svg viewBox="0 0 64 64"><path d="M14 20l18-12 16 24-18 12z" fill="#fff" stroke="#3B2E3A" stroke-width="3" stroke-linejoin="round"/><path d="M14 20l16 24c-2 1-5 1-7-1L11 26c-1-2 0-5 3-6z" fill="var(--c)" stroke="var(--edge, none)" stroke-width="1.5"/><path d="M48 32c4 6 8 10 8 15a6 6 0 0 1-12 0c0-5 4-9 4-15z" fill="var(--c)" stroke="#3B2E3A" stroke-width="2"/></svg>`,
@@ -948,6 +948,27 @@ function refreshSound() {
   document.querySelectorAll('.sound-btn').forEach((b) => { b.innerHTML = state.muted ? ICONS.soundOff : ICONS.soundOn; });
 }
 
+/* A little bottle of polish for the color swatches. */
+function bottleSVG(c) {
+  const rainbow = c === 'rainbow';
+  const body = rainbow ? 'url(#rbb)' : c;
+  const defs = rainbow
+    ? '<defs><linearGradient id="rbb" x1="0" y1="0" x2="0" y2="1">' +
+      ['#FF3B5C', '#FF9A3D', '#FFE14D', '#5BD15B', '#3D8BFF', '#A259FF'].map((col, i) =>
+        `<stop offset="${i / 6}" stop-color="${col}"/><stop offset="${(i + 1) / 6}" stop-color="${col}"/>`).join('') +
+      '</linearGradient></defs>'
+    : '';
+  const neck = rainbow ? '#FF9A3D' : shade(c, -0.15);
+  return `<svg viewBox="0 0 48 66">${defs}` +
+    `<rect x="15" y="1" width="18" height="23" rx="5" fill="#3B2E3A"/>` +
+    `<rect x="18.5" y="4" width="4" height="16" rx="2" fill="#fff" fill-opacity=".3"/>` +
+    `<rect x="18" y="23" width="12" height="6" fill="${neck}" stroke="rgba(59,46,58,.35)" stroke-width="1.5"/>` +
+    `<rect x="3" y="27" width="42" height="37" rx="13" fill="${body}" stroke="rgba(59,46,58,.4)" stroke-width="2"/>` +
+    `<path d="M33 31c5 2 8 7 8 14" stroke="rgba(0,0,0,.12)" stroke-width="5" fill="none" stroke-linecap="round"/>` +
+    `<rect x="9" y="33" width="5" height="22" rx="2.5" fill="#fff" fill-opacity=".6"/>` +
+    `</svg>`;
+}
+
 let paletteMode = null;
 function refreshPalette() {
   const pal = $('#palette');
@@ -958,24 +979,25 @@ function refreshPalette() {
     if (mode === 'colors') {
       COLORS.forEach((c, i) => {
         const b = document.createElement('button');
-        b.className = 'swatch';
+        b.className = 'swatch bottle';
         b.dataset.color = c;
-        b.style.background = c;
+        b.innerHTML = bottleSVG(c);
         b.addEventListener('click', () => { state.rainbow = false; state.color = c; sfx.note(i); refreshTools(); refreshPalette(); });
         pal.appendChild(b);
       });
 
       state.recent.forEach((c, i) => {
         const b = document.createElement('button');
-        b.className = 'swatch recent';
+        b.className = 'swatch bottle recent';
         b.dataset.color = c;
-        b.style.background = c;
+        b.innerHTML = bottleSVG(c);
         b.addEventListener('click', () => { state.rainbow = false; state.color = c; sfx.note(i + 3); refreshTools(); refreshPalette(); });
         pal.appendChild(b);
       });
       // the two special buttons always sit together at the end
       const rbw = document.createElement('button');
-      rbw.className = 'swatch rainbow-swatch';
+      rbw.className = 'swatch bottle rainbow-swatch';
+      rbw.innerHTML = bottleSVG('rainbow');
       rbw.addEventListener('click', () => {
         state.rainbow = true; state.color = rainbowColor(state.hue);
         sfx.sparkle(); refreshTools(); refreshPalette();

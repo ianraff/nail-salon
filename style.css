@@ -133,6 +133,7 @@ button svg { width: 100%; height: 100%; display: block; pointer-events: none; }
   justify-content: center;
   gap: 10px;
   padding: 8px 12px 16px;
+  align-items: center;
 }
 .swatch {
   width: 56px; height: 56px;
@@ -160,7 +161,7 @@ button svg { width: 100%; height: 100%; display: block; pointer-events: none; }
     padding: 8px 16px;
   }
   /* fill columns top to bottom, 7 per column, adding a column as colors are added */
-  .palette { gap: 12px; grid-template-columns: none; grid-template-rows: repeat(7, auto); grid-auto-flow: column; }
+  .palette { gap: 10px 12px; justify-items: center; align-items: center; grid-template-columns: none; grid-template-rows: repeat(7, auto); grid-auto-flow: column; }
 }
 
 /* ---------- Color wheel ---------- */
@@ -281,3 +282,19 @@ button svg { width: 100%; height: 100%; display: block; pointer-events: none; }
 /* ---------- Light colors stay visible ---------- */
 .light-pick { --pbg: #A48FA2; --edge: rgba(59, 46, 58, 0.55); }
 .light-pick .tray .swatch.sticker { background: #D8C4D5; }
+
+/* ---------- Polish-bottle swatches ---------- */
+.swatch.bottle {
+  width: 48px; height: 66px;
+  border: 0; border-radius: 0; padding: 0;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.18));
+}
+.swatch.bottle svg { width: 100%; height: 100%; display: block; }
+.swatch.bottle.on {
+  transform: translateY(-4px) scale(1.16);
+  box-shadow: none;
+  filter: drop-shadow(0 0 2px #ff5fa2) drop-shadow(0 0 3px #ff5fa2) drop-shadow(0 0 3px #ff5fa2);
+}
+.swatch.rainbow-swatch { background: none; }
