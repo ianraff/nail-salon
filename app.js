@@ -567,8 +567,11 @@ function drawBrushCursor(ctx, now, L) {
   const S = Math.max(0.7, Math.min(1.3, L.w / 420));   // size follows the nail
   ctx.save();
   ctx.globalAlpha = fade;
-  ctx.translate(brushCur.x, brushCur.y);
-  ctx.rotate(-0.6 + brushCur.tilt);      // handle leans up and to the left, clear of a right hand
+  // Paint lands right under her finger, but the brush picture sits a little up and
+  // to the left along its handle, so a fingertip doesn't hide it.
+  const ang = -0.6 + brushCur.tilt, off = 46 * S;
+  ctx.translate(brushCur.x + Math.sin(ang) * off, brushCur.y - Math.cos(ang) * off);
+  ctx.rotate(ang);                         // handle leans up and to the left, clear of a right hand
   ctx.scale(S, S);
   ctx.shadowColor = 'rgba(60,20,40,0.3)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 6;
   // cap / handle (like a polish bottle lid)
