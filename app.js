@@ -582,19 +582,25 @@ function drawBrushCursor(ctx, now, L) {
   // stem
   ctx.fillStyle = '#E9E4EC';
   ctx.fillRect(-4, -104, 8, 50);
-  // bristles dipped in the color, coming to a soft point at her finger
+  // flat polish brush: short bristles that fan out to a wide, rounded-square end
   const c = state.color;
   ctx.beginPath();
-  ctx.moveTo(-11, -58);
-  ctx.bezierCurveTo(-13, -30, -9, -8, 0, 2);
-  ctx.bezierCurveTo(9, -8, 13, -30, 11, -58);
+  ctx.moveTo(-10, -56);
+  ctx.lineTo(10, -56);
+  ctx.lineTo(15, -10);
+  ctx.quadraticCurveTo(15, 2, 0, 2);
+  ctx.quadraticCurveTo(-15, 2, -15, -10);
   ctx.closePath();
   const bg = ctx.createLinearGradient(-12, 0, 12, 0);
   bg.addColorStop(0, shade(c, 0.25)); bg.addColorStop(0.5, c); bg.addColorStop(1, shade(c, -0.25));
   ctx.fillStyle = bg; ctx.fill();
   ctx.lineWidth = 1.5; ctx.strokeStyle = shade(c, -0.35); ctx.stroke();
+  ctx.save(); ctx.clip();
+  ctx.strokeStyle = 'rgba(40,20,40,0.22)'; ctx.lineWidth = 1.4;
+  for (const bx of [-8, -3, 3, 8]) { ctx.beginPath(); ctx.moveTo(bx * 0.75, -54); ctx.lineTo(bx * 1.15, -2); ctx.stroke(); }
+  ctx.restore();
   ctx.fillStyle = 'rgba(255,255,255,0.45)';
-  ctx.beginPath(); ctx.ellipse(-4, -34, 2.5, 14, 0.05, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-7, -32, 2.2, 15, -0.08, 0, TAU); ctx.fill();
   if (state.tool !== 'brush') {          // glitter or shimmer: sparkly tip
     for (let i = 0; i < 7; i++) {
       const t = (i * 0.37 + now * 0.0006) % 1;
@@ -856,7 +862,7 @@ const ICONS = {
   wash: `<svg viewBox="0 0 64 64"><circle cx="24" cy="38" r="15" fill="#CDEFFF" stroke="#5BB8E8" stroke-width="3"/><circle cx="44" cy="22" r="10" fill="#CDEFFF" stroke="#5BB8E8" stroke-width="3"/><circle cx="48" cy="46" r="7" fill="#CDEFFF" stroke="#5BB8E8" stroke-width="3"/><circle cx="19" cy="32" r="4" fill="#fff"/><circle cx="41" cy="18" r="3" fill="#fff"/><circle cx="46" cy="44" r="2" fill="#fff"/></svg>`,
   soundOn: `<svg viewBox="0 0 64 64"><path d="M10 25h10l13-11v36L20 39H10z" fill="#FF5FA2"/><path d="M40 23c4 5 4 13 0 18M46 17c8 8 8 22 0 30" stroke="#FF5FA2" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
   soundOff: `<svg viewBox="0 0 64 64"><path d="M10 25h10l13-11v36L20 39H10z" fill="#C9B6C2"/><path d="M41 24l14 16M55 24L41 40" stroke="#C9B6C2" stroke-width="4" stroke-linecap="round"/></svg>`,
-  brush: `<svg viewBox="0 0 64 64"><path d="M6 57c7-5 14 0 21-3s12 1 20-2" stroke="var(--edge, transparent)" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M6 57c7-5 14 0 21-3s12 1 20-2" stroke="var(--c)" stroke-width="6" fill="none" stroke-linecap="round"/><g transform="rotate(32 34 30)"><rect x="28" y="-2" width="12" height="28" rx="4" fill="#3B2E3A"/><rect x="31" y="1" width="3" height="21" rx="1.5" fill="#fff" fill-opacity=".35"/><rect x="32.5" y="25" width="3" height="9" fill="#D6CEDA"/><path d="M28 34c-1 7 2 13 6 17 4-4 7-10 6-17z" fill="var(--c)" stroke="#3B2E3A" stroke-width="1.6" stroke-linejoin="round"/><path d="M31 37c0 4 1 7 2 9" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" fill="none" stroke-linecap="round"/></g></svg>`,
+  brush: `<svg viewBox="0 0 64 64"><path d="M6 57c7-5 14 0 21-3s12 1 20-2" stroke="var(--edge, transparent)" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M6 57c7-5 14 0 21-3s12 1 20-2" stroke="var(--c)" stroke-width="6" fill="none" stroke-linecap="round"/><g transform="rotate(32 34 30)"><rect x="28" y="-2" width="12" height="28" rx="4" fill="#3B2E3A"/><rect x="31" y="1" width="3" height="21" rx="1.5" fill="#fff" fill-opacity=".35"/><rect x="32.5" y="25" width="3" height="7" fill="#D6CEDA"/><path d="M29 32h10l2.5 14q-7.5 4-15 0z" fill="var(--c)" stroke="#3B2E3A" stroke-width="1.6" stroke-linejoin="round"/><path d="M31.5 35l-.8 10M34 35v11M36.5 35l.8 10" stroke="#3B2E3A" stroke-opacity=".28" stroke-width="1.1" stroke-linecap="round"/><path d="M30.5 34l-.6 6" stroke="#fff" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round"/></g></svg>`,
   glitter: `<svg viewBox="0 0 64 64"><path d="M30 6q3 15 18 18-15 3-18 18-3-15-18-18 15-3 18-18z" fill="var(--c)" stroke="#3B2E3A" stroke-width="1.5" stroke-linejoin="round"/><path d="M50 36q2 8 9 9-7 2-9 9-2-7-9-9 7-1 9-9z" fill="#FFD86B"/><path d="M14 42q1.5 6 7 7-5.5 1.5-7 7-1.5-5.5-7-7 5.5-1 7-7z" fill="#FF9FD0"/><circle cx="46" cy="10" r="2.5" fill="#FFD86B"/><circle cx="8" cy="20" r="2" fill="var(--c)"/><circle cx="34" cy="54" r="2.5" fill="var(--c)"/></svg>`,
   shimmer: `<svg viewBox="0 0 64 64"><defs><linearGradient id="sh" x1="0" x2="1"><stop offset="0" stop-color="var(--c)"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="var(--c)"/></linearGradient></defs><path d="M6 44c10-18 20 6 30-12s16-6 22-10" stroke="url(#sh)" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M6 44c10-18 20 6 30-12s16-6 22-10" stroke="#3B2E3A" stroke-opacity=".25" stroke-width="16" fill="none" stroke-linecap="round" style="mix-blend-mode:multiply"/><path d="M47 8q1.5 5 6 6-4.5 1-6 6-1-5-6-6 5-1 6-6z" fill="#FFD86B"/></svg>`,
   fill: `<svg viewBox="0 0 64 64"><path d="M14 20l18-12 16 24-18 12z" fill="#fff" stroke="#3B2E3A" stroke-width="3" stroke-linejoin="round"/><path d="M14 20l16 24c-2 1-5 1-7-1L11 26c-1-2 0-5 3-6z" fill="var(--c)" stroke="var(--edge, none)" stroke-width="1.5"/><path d="M48 32c4 6 8 10 8 15a6 6 0 0 1-12 0c0-5 4-9 4-15z" fill="var(--c)" stroke="#3B2E3A" stroke-width="2"/></svg>`,
