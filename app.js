@@ -274,12 +274,8 @@ function drawNail(ctx, nail, x, y, w, h, now) {
   ctx.shadowColor = 'transparent';
   ctx.save();
   ctx.clip();
-  // natural nail: pale free edge at the tip, pinker nail bed
-  const ty = y + h * SHAPE_TOP[state.shape], vis = y + h - ty;
-  const g = ctx.createLinearGradient(x, ty, x, y + h);
-  g.addColorStop(0, '#FCF1EE'); g.addColorStop(0.13, '#F8E2E0');
-  g.addColorStop(0.16, '#F5CFCF'); g.addColorStop(1, '#EFC0C2');
-  ctx.fillStyle = g;
+  // natural nail: one soft, even pink
+  ctx.fillStyle = '#F1CBC6';
   ctx.fillRect(x, y, w, h);
   // painted layer
   ctx.drawImage(nail.canvas, x, y, w, h);
@@ -296,19 +292,14 @@ function drawNail(ctx, nail, x, y, w, h, now) {
   ctx.globalAlpha = 1;
   // curvature: darker at the sides and toward the cuticle
   const eg = ctx.createLinearGradient(x, 0, x + w, 0);
-  eg.addColorStop(0, 'rgba(60,20,30,0.22)'); eg.addColorStop(0.16, 'rgba(60,20,30,0)');
-  eg.addColorStop(0.82, 'rgba(60,20,30,0)'); eg.addColorStop(1, 'rgba(60,20,30,0.26)');
+  eg.addColorStop(0, 'rgba(60,20,30,0.12)'); eg.addColorStop(0.12, 'rgba(60,20,30,0)');
+  eg.addColorStop(0.88, 'rgba(60,20,30,0)'); eg.addColorStop(1, 'rgba(60,20,30,0.14)');
   ctx.fillStyle = eg;
   ctx.fillRect(x, y, w, h);
   const cg = ctx.createLinearGradient(0, y + h * 0.82, 0, y + h);
-  cg.addColorStop(0, 'rgba(60,20,30,0)'); cg.addColorStop(1, 'rgba(60,20,30,0.16)');
+  cg.addColorStop(0, 'rgba(60,20,30,0)'); cg.addColorStop(1, 'rgba(60,20,30,0.08)');
   ctx.fillStyle = cg;
   ctx.fillRect(x, y + h * 0.8, w, h * 0.2);
-  // glossy shine streaks
-  ctx.fillStyle = 'rgba(255,255,255,0.78)';
-  ctx.beginPath(); ctx.ellipse(x + w * 0.76, ty + vis * 0.5, w * 0.032, vis * 0.3, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.62)';
-  ctx.beginPath(); ctx.ellipse(x + w * 0.64, ty + vis * 0.34, w * 0.024, vis * 0.15, 0, 0, TAU); ctx.fill();
   ctx.restore();
   nailPath(ctx, x, y, w, h);
   ctx.lineWidth = Math.max(1, w * 0.012);
