@@ -38,7 +38,9 @@ const state = {
   shape: 'square',
   customColor: '#9B5DE5',
   recent: [],
-  lower: false,          // letters page shows lowercase
+  lower: false,
+  rainbow: false,        // rainbow paint: color moves round the rainbow
+  hue: 0,          // letters page shows lowercase
   lastChar: 'A',            // last few wheel picks, newest first
   wheelHS: [275, 0.6],   // hue and strength of the last wheel pick
   view: 'hand',      // hand | zoomIn | nail | zoomOut
@@ -639,9 +641,23 @@ function addTwinkle(nail, x, y, r) {
 const BRUSH = 34;
 let stroke = null; // { id, x, y, dist, lastSound }
 
+const rainbowColor = (h) => hsvToHex(((h % 360) + 360) % 360, 0.78, 1);
+/* Move along the rainbow and make that the current color. */
+function nextRainbow(step) {
+  state.hue = (state.hue + step) % 360;
+  state.color = rainbowColor(state.hue);
+  return state.color;
+}
 function paintSegment(nail, x0, y0, x1, y1) {
-  const len = Math.hypot(x1 - x0, y1 - y0);
-  const c = state.color;
+  let len = Math.hypot(x1 - x0, y1 - y0);
+  if (state.rainbow && len > 10) {   // short pieces so the colors blend smoothly
+    const n = Math.ceil(len / 10);
+    for (let i = 0; i < n; i++) {
+      paintSegment(nail, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, x0 + (x1 - x0) * (i + 1) / n, y0 + (y1 - y0) * (i + 1) / n);
+    }
+    return;
+  }
+  const c = state.rainbow ? nextRainbow(len * 0.45) : state.color;
   clipped(nail, (ctx) => {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -669,7 +685,7 @@ function paintSegment(nail, x0, y0, x1, y1) {
       ctx.lineWidth = BRUSH * 2;
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
       const flakes = [shade(c, 0.35), shade(c, 0.18), shade(c, -0.35), shade(c, -0.2), c, shade(c, 0.6)];
-      const n = Math.max(140, len * 9);
+      const n = state.rainbow ? Math.max(40, len * 9) : Math.max(140, len * 9);
       for (let i = 0; i < n; i++) {
         const t = Math.random();
         const a = rand(0, TAU), d = Math.sqrt(Math.random()) * BRUSH * 1.02;
@@ -685,7 +701,14 @@ function paintSegment(nail, x0, y0, x1, y1) {
 }
 
 function applyFill(nail) {
-  clipped(nail, (ctx) => { ctx.fillStyle = state.color; ctx.fillRect(0, 0, NW, NH); });
+  clipped(nail, (ctx) => {
+    if (!state.rainbow) { ctx.fillStyle = state.color; ctx.fillRect(0, 0, NW, NH); return; }
+    // rainbow bands from tip to cuticle
+    const bands = ['#FF3B5C', '#FF9A3D', '#FFE14D', '#5BD15B', '#3D8BFF', '#A259FF'];
+    const top = NH * SHAPE_TOP[state.shape], hh = (NH - top) / bands.length;
+    ctx.fillStyle = bands[0]; ctx.fillRect(0, 0, NW, top + hh);
+    bands.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, top + i * hh - 1, NW, hh + 2); });
+  });
 }
 
 function applyPattern(nail, kind) {
@@ -693,24 +716,26 @@ function applyPattern(nail, kind) {
   // contrast helper: if painting white-on-nothing, still visible thanks to outline-free fill
   clipped(nail, (ctx) => {
     ctx.fillStyle = c;
+    // rainbow: each stripe, dot or heart is the next color along
+    const rb = (i) => { if (state.rainbow) ctx.fillStyle = rainbowColor(i * 50); };
     if (kind === 'stripes') {
       ctx.save();
       ctx.translate(NW / 2, NH / 2);
       ctx.rotate(-0.6);
-      for (let y = -NH; y < NH; y += 90) ctx.fillRect(-NW * 1.5, y, NW * 3, 40);
+      for (let y = -NH, i = 0; y < NH; y += 90, i++) { rb(i); ctx.fillRect(-NW * 1.5, y, NW * 3, 40); }
       ctx.restore();
     } else if (kind === 'dots') {
       let row = 0;
       for (let y = 40; y < NH; y += 85, row++) {
         for (let x = row % 2 ? 80 : 35; x < NW; x += 95) {
-          ctx.beginPath(); ctx.arc(x, y, 24, 0, TAU); ctx.fill();
+          rb(row * 2 + x / 95); ctx.beginPath(); ctx.arc(x, y, 24, 0, TAU); ctx.fill();
         }
       }
     } else if (kind === 'hearts') {
       let row = 0;
       for (let y = 70; y < NH + 40; y += 120, row++) {
         for (let x = row % 2 ? 125 : 50; x < NW + 40; x += 150) {
-          heartPath(ctx, x, y, 80); ctx.fill();
+          rb(row * 2 + x / 150); heartPath(ctx, x, y, 80); ctx.fill();
         }
       }
     }
@@ -742,6 +767,7 @@ nailCanvas.addEventListener('pointerdown', (e) => {
   } else if (t === 'stripes' || t === 'dots' || t === 'hearts') {
     applyPattern(nail, t); sfx.fill(); burst(p.sx, p.sy, 16);
   } else if (t === 'sticker') {
+    if (state.rainbow) nextRainbow(50);
     clipped(nail, (ctx) => drawSticker(ctx, state.sticker, p.x, p.y, state.sticker.startsWith('char:') ? 210 : 150));
     if ([...GEMS, 'pearl', 'star'].includes(state.sticker)) addTwinkle(nail, p.x - 25, p.y - 30, 22);
     sfx.sticker(); burst(p.sx, p.sy, 10, ['#FFFFFF', '#FFE14D', '#FF9FD0']);
@@ -766,7 +792,7 @@ nailCanvas.addEventListener('pointermove', (e) => {
   }
 });
 const endStroke = (e) => {
-  if (stroke && e.pointerId === stroke.id) { stroke = null; brushCur.down = false; brushCur.upAt = performance.now(); }
+  if (stroke && e.pointerId === stroke.id) { stroke = null; if (state.rainbow) { refreshTools(); refreshTray(); } brushCur.down = false; brushCur.upAt = performance.now(); }
 };
 nailCanvas.addEventListener('pointerup', endStroke);
 nailCanvas.addEventListener('pointercancel', endStroke);
@@ -931,15 +957,22 @@ function refreshPalette() {
         b.className = 'swatch';
         b.dataset.color = c;
         b.style.background = c;
-        b.addEventListener('click', () => { state.color = c; sfx.note(i); refreshTools(); refreshPalette(); });
+        b.addEventListener('click', () => { state.rainbow = false; state.color = c; sfx.note(i); refreshTools(); refreshPalette(); });
         pal.appendChild(b);
       });
+      const rbw = document.createElement('button');
+      rbw.className = 'swatch rainbow-swatch';
+      rbw.addEventListener('click', () => {
+        state.rainbow = true; state.color = rainbowColor(state.hue);
+        sfx.sparkle(); refreshTools(); refreshPalette();
+      });
+      pal.appendChild(rbw);
       state.recent.forEach((c, i) => {
         const b = document.createElement('button');
         b.className = 'swatch recent';
         b.dataset.color = c;
         b.style.background = c;
-        b.addEventListener('click', () => { state.color = c; sfx.note(i + 3); refreshTools(); refreshPalette(); });
+        b.addEventListener('click', () => { state.rainbow = false; state.color = c; sfx.note(i + 3); refreshTools(); refreshPalette(); });
         pal.appendChild(b);
       });
       const w = document.createElement('button');
@@ -949,7 +982,9 @@ function refreshPalette() {
     }
   }
   pal.querySelectorAll('.swatch').forEach((b) => {
-    const on = b.classList.contains('wheel-swatch')
+    const on = b.classList.contains('rainbow-swatch') ? state.rainbow
+      : state.rainbow ? false
+      : b.classList.contains('wheel-swatch')
       ? !COLORS.includes(state.color) && !state.recent.includes(state.color)
       : b.dataset.color === state.color;
     b.classList.toggle('on', on);
@@ -1119,6 +1154,7 @@ function addRecent(c) {
 }
 function applyWheel() {
   const hex = wheelPreview || previewColor();
+  state.rainbow = false;
   state.customColor = state.color = hex;
   store.set('customColor', hex);
   store.set('wheelHS', state.wheelHS.join(','));
