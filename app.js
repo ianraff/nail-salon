@@ -964,13 +964,7 @@ function refreshPalette() {
         b.addEventListener('click', () => { state.rainbow = false; state.color = c; sfx.note(i); refreshTools(); refreshPalette(); });
         pal.appendChild(b);
       });
-      const rbw = document.createElement('button');
-      rbw.className = 'swatch rainbow-swatch';
-      rbw.addEventListener('click', () => {
-        state.rainbow = true; state.color = rainbowColor(state.hue);
-        sfx.sparkle(); refreshTools(); refreshPalette();
-      });
-      pal.appendChild(rbw);
+
       state.recent.forEach((c, i) => {
         const b = document.createElement('button');
         b.className = 'swatch recent';
@@ -979,6 +973,14 @@ function refreshPalette() {
         b.addEventListener('click', () => { state.rainbow = false; state.color = c; sfx.note(i + 3); refreshTools(); refreshPalette(); });
         pal.appendChild(b);
       });
+      // the two special buttons always sit together at the end
+      const rbw = document.createElement('button');
+      rbw.className = 'swatch rainbow-swatch';
+      rbw.addEventListener('click', () => {
+        state.rainbow = true; state.color = rainbowColor(state.hue);
+        sfx.sparkle(); refreshTools(); refreshPalette();
+      });
+      pal.appendChild(rbw);
       const w = document.createElement('button');
       w.className = 'swatch wheel-swatch';
       w.addEventListener('click', () => { sfx.sparkle(); openWheel(); });
